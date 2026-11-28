@@ -111,6 +111,9 @@ const creationTypes = {
   'etole': 'Étoles de diplôme',
   'eventail': 'Éventails',
   'tableau': 'Tableaux photo',
+  'mug': 'Mugs',
+  'sac': 'Sacs (tote bag)',
+  'casquette': 'Casquettes',
   'cv': 'CV',
   'lettre': 'Lettres et procurations',
 };
@@ -1449,6 +1452,103 @@ final creationTemplates = <CreationTemplate>[
         _i(0, 20, 150, 300, tag: 'photo_gauche', fit: 'contain', hint: 'Photo 1'),
         _i(60, 140, 170, 280, tag: 'photo', fit: 'contain', hint: 'Photo principale'),
         _t(_name(s), 140, 340, 150, 60, font: 'GreatVibes', size: 34, color: 'w', align: 1, rot: -8, tag: 'name'),
+      ]),
+    ],
+  ),
+
+  // ===== Mugs (tour complet : la moitié gauche se voit d'un côté, la droite de l'autre) =====
+  CreationTemplate(
+    id: 'mug_photo',
+    name: 'Mug photo et message',
+    type: 'mug',
+    format: 'mug',
+    palette: 'Violet',
+    build: (s) => [
+      StudioPage(background: 'w', layers: [
+        _i(8, 6, 84, 73, radius: 6, tag: 'photo', hint: 'Photo'),
+        _c('coeur', 136, 6, 10, color: '#FFC62828', tag: 'coeur'),
+        _t('Joyeux anniversaire', 104, 18, 88, 22, font: 'GreatVibes', size: 11, color: 'p', align: 1, tag: 'titre'),
+        _t(_name(s), 104, 42, 88, 14, size: 6, bold: true, color: 'i', align: 1, tag: 'name'),
+        _t('Avec tout notre amour', 104, 58, 88, 10, size: 3.6, italic: true, color: 's', align: 1, tag: 'message'),
+      ]),
+    ],
+  ),
+  CreationTemplate(
+    id: 'mug_entreprise',
+    name: 'Mug d\'entreprise',
+    type: 'mug',
+    format: 'mug',
+    palette: 'Faso',
+    build: (s) => [
+      StudioPage(background: 'w', layers: [
+        _p('kente', 0, 0, 200, 9, size: 9, tag: 'bande_haut'),
+        _p('kente', 0, 76, 200, 9, size: 9, tag: 'bande_bas'),
+        _i(25, 16, 50, 34, tag: 'logo', fit: 'contain', hint: 'Logo'),
+        _t(_org(s).toUpperCase(), 6, 52, 88, 12, size: 5, bold: true, color: 'p', align: 1, tag: 'org'),
+        _t(_slogan(s), 6, 63, 88, 9, size: 3.4, italic: true, color: 'i', align: 1, tag: 'slogan'),
+        ..._contacts(s, 112, 24, 82, size: 3.4, step: 9, web: true),
+      ]),
+    ],
+  ),
+
+  // ===== Sacs (tote bag) =====
+  CreationTemplate(
+    id: 'sac_boutique',
+    name: 'Sac de boutique',
+    type: 'sac',
+    format: 'tote',
+    palette: 'Faso',
+    build: (s) => [
+      StudioPage(background: '#FFEFE6D2', layers: [
+        _i(70, 30, 140, 110, tag: 'logo', fit: 'contain', hint: 'Logo'),
+        _t(_org(s).toUpperCase(), 10, 150, 260, 36, font: 'Anton', size: 20, color: 'p', align: 1, tag: 'org'),
+        _t(_slogan(s), 10, 190, 260, 20, font: 'GreatVibes', size: 12, color: 's', align: 1, tag: 'slogan'),
+        _p('bogolan', 0, 236, 280, 30, size: 15, tag: 'motif'),
+        _t('${_phone(s)}  ·  ${_addr(s)}', 10, 280, 260, 14, size: 5, bold: true, color: 'i', align: 1, tag: 'contact'),
+      ]),
+    ],
+  ),
+  CreationTemplate(
+    id: 'sac_fierte',
+    name: 'Sac message',
+    type: 'sac',
+    format: 'tote',
+    palette: 'Agence',
+    build: (s) => [
+      StudioPage(background: 'w', layers: [
+        _t('FIÈRE', 10, 40, 260, 60, font: 'Anton', size: 40, color: 'p', align: 1, tag: 'mot1'),
+        _t('d\'être', 10, 100, 260, 36, font: 'GreatVibes', size: 22, color: 's', align: 1, tag: 'mot2'),
+        _t('AFRICAINE', 10, 136, 260, 60, font: 'Anton', size: 36, color: 'a', align: 1, tag: 'mot3'),
+        _p('wax', 60, 210, 160, 60, size: 20, radius: 30, tag: 'motif'),
+        _t(_org(s), 10, 286, 260, 14, size: 5, color: 'i', align: 1, tag: 'org'),
+      ]),
+    ],
+  ),
+
+  // ===== Casquettes (panneau avant) =====
+  CreationTemplate(
+    id: 'casquette_logo',
+    name: 'Casquette logo',
+    type: 'casquette',
+    format: 'casquette',
+    palette: 'Faso',
+    build: (s) => [
+      StudioPage(background: 'w', layers: [
+        _i(30, 6, 40, 30, tag: 'logo', fit: 'contain', hint: 'Logo'),
+        _t(_org(s).toUpperCase(), 4, 38, 92, 12, size: 5.4, bold: true, color: 'p', align: 1, tag: 'org'),
+      ]),
+    ],
+  ),
+  CreationTemplate(
+    id: 'casquette_texte',
+    name: 'Casquette texte',
+    type: 'casquette',
+    format: 'casquette',
+    palette: 'Faso',
+    build: (s) => [
+      StudioPage(background: 'p', layers: [
+        _t('FASO', 4, 10, 92, 30, font: 'Anton', size: 22, color: 's', stroke: 'w', strokeWidth: 0.5, align: 1, tag: 'titre'),
+        _t(_slogan(s), 4, 40, 92, 10, size: 3.6, bold: true, color: 'w', align: 1, tag: 'slogan'),
       ]),
     ],
   ),

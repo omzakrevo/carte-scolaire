@@ -229,10 +229,20 @@ class _ScanScreenState extends State<ScanScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Nouvelle page : photo préparée et coins de la feuille cherchés automatiquement.
+  Future<_ScanItem> _newItem(Uint8List bytes) async {
+    final photo = await loadScanPhoto(bytes);
+    ScanCorners? c;
+    try {
+      c = await detectCorners(photo);
+    } catch (_) {}
+    return _ScanItem(photo, corners: c);
+  }
+
   Future<void> _addCamera() async {
     final x = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 3200, imageQuality: 92);
     if (x == null) return;
-    final it = _ScanItem(await loadScanPhoto(await x.readAsBytes()));
+    final it = await _newItem(await x.readAsBytes());
     if (!mounted) return;
     if (await _edit(it, isNew: true)) {
       _pages.add(it);
@@ -252,7 +262,7 @@ class _ScanScreenState extends State<ScanScreen> {
     setState(() => _working = true);
     try {
       for (final f in files) {
-        final it = _ScanItem(await loadScanPhoto(await f.readAsBytes()));
+        final it = await _newItem(await f.readAsBytes());
         _pages.add(it);
         await _render(it);
       }
@@ -411,10 +421,25 @@ class _ScanEditScreenState extends State<ScanEditScreen> {
   Future<void> _rotate(bool cw) async {
     setState(() => _busy = true);
     it.original = await rotatePhoto(it.original, cw);
-    _c = [for (final p in defaultCorners) Offset(p.$1, p.$2)];
+    _c = [for (final p in (await detectCorners(it.original).catchError((_) => null)) ?? defaultCorners) Offset(p.$1, p.$2)];
     _preview = null;
     await _measure();
     if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _detect() async {
+    setState(() => _busy = true);
+    ScanCorners? c;
+    try {
+      c = await detectCorners(it.original);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _preview = null;
+      if (c != null) _c = [for (final p in c) Offset(p.$1, p.$2)];
+    });
+    if (c == null) toast(context, 'Feuille non trouvée : placez les coins à la main (fond plus sombre que la feuille, de préférence).');
   }
 
   Future<void> _showPreview() async {
@@ -445,7 +470,7 @@ class _ScanEditScreenState extends State<ScanEditScreen> {
         if (_busy) const LinearProgressIndicator(),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Text(_preview == null ? 'Placez les 4 ronds sur les coins de la feuille.' : 'Aperçu du résultat. Touchez « Coins » pour revenir.',
+          child: Text(_preview == null ? 'Coins trouvés automatiquement : ajustez les 4 ronds si besoin.' : 'Aperçu du résultat. Touchez « Coins » pour revenir.',
               style: Theme.of(context).textTheme.bodySmall),
         ),
         Expanded(
@@ -520,7 +545,15 @@ class _ScanEditScreenState extends State<ScanEditScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _busy ? null : () => setState(() => _c = [for (final p in defaultCorners) Offset(p.$1, p.$2)]),
                     icon: const Icon(Icons.crop_free),
-                    label: const Text('Page entière'),
+                    label: const Text('Entière'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _detect,
+                    icon: const Icon(Icons.auto_fix_high),
+                    label: const Text('Auto'),
                   ),
                 ),
                 const SizedBox(width: 8),

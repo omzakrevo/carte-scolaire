@@ -39,6 +39,9 @@ const studioFormats = <StudioFormat>[
   StudioFormat('rollup', 'Roll-up / kakémono (85 × 200 cm, échelle 1/4)', 212.5, 500),
   StudioFormat('etole', 'Étole de diplôme (2 bandes, 12 × 80 cm)', 300, 850),
   StudioFormat('eventail', 'Éventail (24 × 26 cm)', 240, 260),
+  StudioFormat('mug', 'Mug (tour complet 20 × 8,5 cm)', 200, 85),
+  StudioFormat('tote', 'Sac tote bag (zone 28 × 32 cm)', 280, 320),
+  StudioFormat('casquette', 'Casquette (devant 10 × 6 cm)', 100, 60),
   // Vêtements : la page est le vêtement à plat, en taille réelle (taille M).
   StudioFormat('vetement', 'Vêtement à plat (taille M, échelle réelle)', 900, 840),
 ];

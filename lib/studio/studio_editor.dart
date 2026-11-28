@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
+import 'package:screenshot/screenshot.dart';
 
 import '../card_kinds.dart';
 import '../services/license.dart';
@@ -17,6 +18,7 @@ import 'calendar_templates.dart';
 import 'garments.dart';
 import 'studio_images.dart';
 import 'studio_models.dart';
+import 'product_mockup.dart';
 import 'studio_pdf.dart';
 import 'studio_render.dart';
 import 'studio_store.dart';
@@ -1059,6 +1061,13 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     var all = true;
     var two = chevalet;
     var sheet = small;
+    final numberable = perSheet >= 1 && hasNumbering(doc);
+    if (numberable) sheet = true;
+    var numbered = numberable;
+    final canMock = hasProductMockup(doc.format);
+    var mockup = canMock;
+    final startCtl = TextEditingController(text: '1');
+    final countCtl = TextEditingController(text: '${perSheet * 10}');
     final go = await showDialog<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
@@ -1072,6 +1081,14 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
               onChanged: (v) => set(() => all = !v),
               title: Text('Seulement « ${page.name.isEmpty ? 'page ${_page + 1}' : page.name} »'),
             ),
+            if (canMock)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: mockup,
+                onChanged: (v) => set(() => mockup = v ?? false),
+                title: Text('Maquette pour le client (${mockupProducts[doc.format]} en aperçu)'),
+                subtitle: const Text('Décochez pour le fichier à imprimer (sublimation, transfert).'),
+              ),
             if (chevalet)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
@@ -1079,14 +1096,40 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
                 onChanged: (v) => set(() => two = v ?? false),
                 title: const Text('2 pages par feuille A4 (à découper)'),
               ),
-            if (small)
+            if (small || numberable)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: sheet,
                 onChanged: (v) => set(() => sheet = v ?? false),
-                title: Text('Remplir des feuilles A4 ($perSheet exemplaires par feuille, traits de coupe)'),
+                title: Text('Remplir des feuilles A4 ($perSheet exemplaire${perSheet > 1 ? 's' : ''} par feuille, traits de coupe)'),
                 subtitle: doc.pages.length > 1 ? const Text('Une feuille par face : imprimez le verso au dos du recto.') : null,
               ),
+            if (numberable && sheet) ...[
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: numbered,
+                onChanged: (v) => set(() => numbered = v ?? false),
+                title: const Text('Numéroter les exemplaires (N° 0001, 0002…)'),
+              ),
+              if (numbered)
+                Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: startCtl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Premier numéro', isDense: true),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: countCtl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Nombre', isDense: true),
+                    ),
+                  ),
+                ]),
+            ],
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
@@ -1097,6 +1140,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     );
     if (go != true || !mounted) return;
     final watermark = LicenseScope.watermarkOf(context, studioModule);
+    if (mockup) return _exportMockup(watermark);
     final progress = ValueNotifier<(int, int)>((0, all ? doc.pages.length : 1));
     showDialog<void>(
       context: context,
@@ -1107,7 +1151,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
           builder: (_, v, __) => Column(mainAxisSize: MainAxisSize.min, children: [
             LinearProgressIndicator(value: v.$2 == 0 ? null : v.$1 / v.$2),
             const SizedBox(height: 12),
-            Text('Préparation de la page ${v.$1} sur ${v.$2}…'),
+            Text('Préparation… ${v.$1} sur ${v.$2}'),
           ]),
         ),
       ),
@@ -1121,6 +1165,9 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         imposition: sheet ? StudioImposition.sheetA4 : (two ? StudioImposition.twoPerA4 : StudioImposition.pages),
         onlyPages: all ? null : [_page],
         onProgress: (a, b) => progress.value = (a, b),
+        numbering: sheet && numbered
+            ? StudioNumbering(int.tryParse(startCtl.text.trim()) ?? 1, int.tryParse(countCtl.text.trim()) ?? perSheet)
+            : null,
       );
     } catch (e) {
       error = e.toString();
@@ -1132,6 +1179,36 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       return;
     }
     await _showPdf(bytes, doc.name);
+  }
+
+  Future<void> _exportMockup(bool watermark) async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (d) => const AlertDialog(
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          LinearProgressIndicator(),
+          SizedBox(height: 12),
+          Text('Préparation de la maquette…'),
+        ]),
+      ),
+    );
+    Uint8List? bytes;
+    String? error;
+    try {
+      final design = await renderStudioPage(ScreenshotController(), doc, page, watermark: watermark, maxPixels: 2400);
+      final png = await renderProductMockup(doc.format, design, background: resolveColor(page.background, doc.palette));
+      bytes = await buildMockupPdf(doc.name, png, trial: watermark);
+    } catch (e) {
+      error = e.toString();
+    }
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    if (error != null || bytes == null) {
+      toast(context, 'Échec de la maquette : $error', error: true);
+      return;
+    }
+    await _showPdf(bytes, '${doc.name} – maquette');
   }
 
   // ---------------------------------------------------------------------------

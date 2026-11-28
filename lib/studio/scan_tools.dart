@@ -167,3 +167,134 @@ img.Image _threshold(img.Image im) {
   }
   return img.Image.fromBytes(width: im.width, height: im.height, bytes: out.buffer, numChannels: 3);
 }
+
+// ---------------------------------------------------------------------------
+// Détection automatique de la feuille.
+
+/// Cherche les 4 coins de la feuille dans la photo (papier plus clair que le fond).
+/// Renvoie null si rien de net n'est trouvé : l'utilisateur place alors les coins à la main.
+Future<ScanCorners?> detectCorners(Uint8List photo) => compute(_detect, photo);
+
+ScanCorners? _detect(Uint8List bytes) {
+  final d = img.decodeImage(bytes);
+  if (d == null) return null;
+  return detectCornersImage(d);
+}
+
+/// Version synchrone (utilisée par les tests).
+ScanCorners? detectCornersImage(img.Image src) {
+  const side = 320;
+  final k = side / math.max(src.width, src.height);
+  final w = math.max(8, (src.width * k).round()), h = math.max(8, (src.height * k).round());
+  final small = img.gaussianBlur(
+    img.grayscale(img.copyResize(src, width: w, height: h, interpolation: img.Interpolation.average)),
+    radius: 2,
+  );
+  final g = Uint8List(w * h);
+  final hist = List<int>.filled(256, 0);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final v = small.getPixel(x, y).r.toInt().clamp(0, 255);
+      g[y * w + x] = v;
+      hist[v]++;
+    }
+  }
+  final t = _otsu(hist, w * h);
+  // Plus grande zone claire (connexe).
+  final label = Int32List(w * h);
+  var best = 0, bestId = 0, id = 0;
+  final stack = <int>[];
+  for (var i = 0; i < w * h; i++) {
+    if (g[i] <= t || label[i] != 0) continue;
+    id++;
+    var n = 0;
+    stack.add(i);
+    label[i] = id;
+    while (stack.isNotEmpty) {
+      final j = stack.removeLast();
+      n++;
+      final x = j % w, y = j ~/ w;
+      void push(int q) {
+        if (g[q] > t && label[q] == 0) {
+          label[q] = id;
+          stack.add(q);
+        }
+      }
+
+      if (x > 0) push(j - 1);
+      if (x < w - 1) push(j + 1);
+      if (y > 0) push(j - w);
+      if (y < h - 1) push(j + w);
+    }
+    if (n > best) {
+      best = n;
+      bestId = id;
+    }
+  }
+  final area = best / (w * h);
+  if (area < 0.12 || area > 0.97) return null;
+  // Contraste suffisant entre la feuille et le fond.
+  var sIn = 0, sOut = 0, nOut = 0;
+  for (var i = 0; i < w * h; i++) {
+    if (label[i] == bestId) {
+      sIn += g[i];
+    } else {
+      sOut += g[i];
+      nOut++;
+    }
+  }
+  if (nOut == 0 || sIn / best - sOut / nOut < 25) return null;
+  // Coins : points extrêmes selon les diagonales.
+  var tl = 0, tr = 0, br = 0, bl = 0;
+  double vtl = double.infinity, vbr = -double.infinity, vtr = -double.infinity, vbl = double.infinity;
+  for (var i = 0; i < w * h; i++) {
+    if (label[i] != bestId) continue;
+    final x = (i % w).toDouble(), y = (i ~/ w).toDouble();
+    if (x + y < vtl) {
+      vtl = x + y;
+      tl = i;
+    }
+    if (x + y > vbr) {
+      vbr = x + y;
+      br = i;
+    }
+    if (x - y > vtr) {
+      vtr = x - y;
+      tr = i;
+    }
+    if (x - y < vbl) {
+      vbl = x - y;
+      bl = i;
+    }
+  }
+  (double, double) f(int i) => (((i % w) / (w - 1)).clamp(0.0, 1.0), ((i ~/ w) / (h - 1)).clamp(0.0, 1.0));
+  final c = [f(tl), f(tr), f(br), f(bl)];
+  // Forme trop écrasée : détection douteuse.
+  double dist((double, double) a, (double, double) b) =>
+      math.sqrt(math.pow((a.$1 - b.$1) * w, 2) + math.pow((a.$2 - b.$2) * h, 2));
+  final top = dist(c[0], c[1]), bottom = dist(c[3], c[2]), left = dist(c[0], c[3]), right = dist(c[1], c[2]);
+  if ([top, bottom, left, right].reduce(math.min) < side * 0.15) return null;
+  return c;
+}
+
+int _otsu(List<int> hist, int total) {
+  var sum = 0.0;
+  for (var i = 0; i < 256; i++) {
+    sum += i * hist[i];
+  }
+  var sumB = 0.0, wB = 0, best = 0.0, t = 128;
+  for (var i = 0; i < 256; i++) {
+    wB += hist[i];
+    if (wB == 0) continue;
+    final wF = total - wB;
+    if (wF == 0) break;
+    sumB += i * hist[i];
+    final mB = sumB / wB, mF = (sum - sumB) / wF;
+    final between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > best) {
+      best = between;
+      t = i;
+    }
+  }
+  return t;
+}

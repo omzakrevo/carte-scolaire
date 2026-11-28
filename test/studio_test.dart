@@ -7,6 +7,7 @@ import 'package:carte_scolaire/studio/garments.dart';
 import 'package:carte_scolaire/studio/calendar_templates.dart';
 import 'package:carte_scolaire/studio/creation_templates.dart';
 import 'package:carte_scolaire/studio/studio_pdf.dart';
+import 'package:carte_scolaire/studio/product_mockup.dart';
 import 'package:carte_scolaire/studio/scan_tools.dart';
 import 'package:carte_scolaire/studio/pdf_tools.dart';
 import 'package:carte_scolaire/services/sheet_reader.dart';
@@ -297,6 +298,25 @@ void main() {
       expect(copiesPerA4(85, 55), 10);
       expect(copiesPerA4(35, 45), 30);
       expect(copiesPerA4(210, 297), 0);
+      // Tickets et étiquettes de 20 cm : marge réduite, ils tiennent sur A4.
+      expect(copiesPerA4(200, 70), 4);
+      expect(copiesPerA4(200, 80), 3);
+    });
+
+    test('numérotation des tickets', () {
+      expect(numberedText('N° 0001', 42), 'N° 0042');
+      expect(numberedText('Ticket n°7', 12), 'Ticket n°12');
+      expect(numberedText('Numéro', 3), 'Numéro 3');
+      final t = creationTemplates.firstWhere((t) => t.id == 'ticket_evenement').create(CreationSeed());
+      expect(hasNumbering(t), isTrue);
+      expect(t.pages.first.layers.where(isNumberLayer), hasLength(1));
+    });
+
+    test('formats des maquettes produits', () {
+      for (final f in mockupProducts.keys) {
+        expect(formatById(f).id, f);
+        expect(creationTemplates.any((t) => t.format == f), isTrue, reason: f);
+      }
     });
   });
 
@@ -341,6 +361,34 @@ void main() {
       }
     });
 
+    test('détection automatique de la feuille', () {
+      // Fond sombre, feuille blanche légèrement de travers.
+      final src = img.Image(width: 400, height: 300, numChannels: 3);
+      img.fill(src, color: img.ColorRgb8(60, 50, 40));
+      bool inside(double x, double y) {
+        // Quadrilatère (90,50) (330,70) (310,260) (70,240).
+        double side(double ax, double ay, double bx, double by) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+        return side(90, 50, 330, 70) >= 0 && side(330, 70, 310, 260) >= 0 && side(310, 260, 70, 240) >= 0 && side(70, 240, 90, 50) >= 0;
+      }
+
+      for (var y = 0; y < 300; y++) {
+        for (var x = 0; x < 400; x++) {
+          if (inside(x.toDouble(), y.toDouble())) src.setPixelRgb(x, y, 235, 235, 230);
+        }
+      }
+      final c = detectCornersImage(src);
+      expect(c, isNotNull);
+      const want = [(90 / 399, 50 / 299), (330 / 399, 70 / 299), (310 / 399, 260 / 299), (70 / 399, 240 / 299)];
+      for (var i = 0; i < 4; i++) {
+        expect((c![i].$1 - want[i].$1).abs(), lessThan(0.04), reason: 'coin $i x');
+        expect((c[i].$2 - want[i].$2).abs(), lessThan(0.04), reason: 'coin $i y');
+      }
+      // Photo uniforme : rien à trouver.
+      final flat = img.Image(width: 200, height: 150, numChannels: 3);
+      img.fill(flat, color: img.ColorRgb8(128, 128, 128));
+      expect(detectCornersImage(flat), isNull);
+    });
+
     test('texte reconnu remis en lignes', () {
       final t = wordsToText(const [
         OcrWord('monde', 60, 10, 40, 12),
@@ -357,6 +405,20 @@ void main() {
       final jpg = img.encodeJpg(im);
       final pdf = await scansToPdf([ScanPage(jpg, 200, 280), ScanPage(jpg, 200, 280)]);
       expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+    });
+  });
+
+  testWidgets('maquettes mug, sac et casquette', (tester) async {
+    final im = img.Image(width: 400, height: 170, numChannels: 3);
+    img.fill(im, color: img.ColorRgb8(200, 30, 30));
+    final jpg = img.encodeJpg(im);
+    await tester.runAsync(() async {
+      for (final f in mockupProducts.keys) {
+        final png = await renderProductMockup(f, jpg);
+        expect(png.length, greaterThan(1000), reason: f);
+        final pdf = await buildMockupPdf('Test', png);
+        expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+      }
     });
   });
 }
