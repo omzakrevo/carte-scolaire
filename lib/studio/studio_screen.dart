@@ -128,7 +128,7 @@ class _StudioScreenState extends State<StudioScreen> {
         Text('Mes créations', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         if (docs == null)
-          const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+          const Padding(padding: EdgeInsets.all(24), child: Text('Chargement…'))
         else if (docs.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),

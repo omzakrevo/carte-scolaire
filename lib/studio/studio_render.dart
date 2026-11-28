@@ -624,25 +624,23 @@ class _Month extends StatelessWidget {
             child: number,
           );
         }
+        // Pas de Column ici : le contenu se réduit au lieu de déborder de la case.
+        final label = bigCells && hol != null && hol.isNotEmpty && style == 'grid';
         final content = Padding(
           padding: EdgeInsets.all(bigCells ? numSize * 0.25 : 0),
-          child: Column(
-            crossAxisAlignment: align == Alignment.topLeft ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-            mainAxisAlignment: align == Alignment.topLeft ? MainAxisAlignment.start : MainAxisAlignment.center,
-            children: [
-              number,
-              if (bigCells && hol != null && hol.isNotEmpty && style == 'grid')
-                Flexible(
-                  child: Padding(
-                    padding: EdgeInsets.only(top: numSize * 0.15),
-                    child: Text(hol,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: bodyFont, fontSize: numSize * 0.36, height: 1.05, color: sunday)),
-                  ),
-                ),
-            ],
-          ),
+          child: Stack(children: [
+            Align(alignment: align, child: FittedBox(fit: BoxFit.scaleDown, child: number)),
+            if (label)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Text(hol,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: bodyFont, fontSize: numSize * 0.36, height: 1.05, color: sunday)),
+              ),
+          ]),
         );
         switch (style) {
           case 'rounded':
@@ -666,11 +664,11 @@ class _Month extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: number,
+                child: FittedBox(fit: BoxFit.scaleDown, child: number),
               ),
             );
           case 'clean':
-            return Center(child: content);
+            return content;
           case 'grid':
           default:
             return Container(

@@ -173,27 +173,15 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       toast(context, 'Ce texte est calculé automatiquement (nom du mois ou année). Changez sa police ou sa couleur.');
       return;
     }
-    final c = TextEditingController(text: l.text);
     final r = await showDialog<String>(
       context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('Texte'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          minLines: 1,
-          maxLines: 6,
-          decoration: InputDecoration(
-            helperText: l.tag != null && doc.linked ? 'Modifié aussi sur les autres pages' : null,
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('OK')),
-        ],
+      builder: (_) => TextDialog(
+        title: 'Texte',
+        value: l.text,
+        lines: 2,
+        helper: l.tag != null && doc.linked ? 'Modifié aussi sur les autres pages' : null,
       ),
     );
-    c.dispose();
     if (r == null) return;
     _change(() => l.text = r, checkpoint: true, layer: l);
   }
@@ -723,28 +711,10 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     }
   }
 
-  Future<String?> _ask(String title, String value, {int lines = 1, String? helper}) async {
-    final c = TextEditingController(text: value);
-    final r = await showDialog<String>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          minLines: lines,
-          maxLines: lines == 1 ? 1 : lines + 6,
-          decoration: InputDecoration(helperText: helper, helperMaxLines: 4),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('OK')),
-        ],
-      ),
-    );
-    c.dispose();
-    return r;
-  }
+  Future<String?> _ask(String title, String value, {int lines = 1, String? helper}) => showDialog<String>(
+        context: context,
+        builder: (_) => TextDialog(title: title, value: value, lines: lines, helper: helper),
+      );
 
   Future<void> _docMenu(String k) async {
     switch (k) {
@@ -1255,4 +1225,43 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     };
     return _toolbar([...specific, ...common]);
   }
+}
+
+/// Fenêtre de saisie d'un texte. Le contrôleur vit avec la fenêtre
+/// (et n'est libéré qu'après son animation de fermeture).
+class TextDialog extends StatefulWidget {
+  final String title;
+  final String value;
+  final int lines;
+  final String? helper;
+  const TextDialog({super.key, required this.title, required this.value, this.lines = 1, this.helper});
+
+  @override
+  State<TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<TextDialog> {
+  late final _c = TextEditingController(text: widget.value);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: TextField(
+          controller: _c,
+          autofocus: true,
+          minLines: widget.lines,
+          maxLines: widget.lines == 1 ? 1 : widget.lines + 6,
+          decoration: InputDecoration(helperText: widget.helper, helperMaxLines: 4),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(context, _c.text), child: const Text('OK')),
+        ],
+      );
 }
