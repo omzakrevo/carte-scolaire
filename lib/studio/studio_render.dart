@@ -327,12 +327,18 @@ class LayerView extends StatelessWidget {
       child = Container(
         color: const Color(0xFFE0E0E0),
         alignment: Alignment.center,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.add_photo_alternate_outlined, size: math.min(l.w, l.h) * u * 0.3, color: Colors.black45),
-          if (l.h * u > 40)
-            Text(l.props['hint'] as String? ?? 'Touchez pour ajouter une image',
-                textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54)),
-        ]),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.add_photo_alternate_outlined, size: math.max(1.0, math.min(l.w, l.h) * u * 0.3), color: Colors.black45),
+            if (l.h * u > 40)
+              SizedBox(
+                width: math.max(10.0, l.w * u * 0.85),
+                child: Text(l.props['hint'] as String? ?? 'Touchez pour ajouter une image',
+                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+              ),
+          ]),
+        ),
       );
     } else {
       child = Image.memory(bytes,
