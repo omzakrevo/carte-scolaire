@@ -1,0 +1,153 @@
+import 'dart:convert';
+
+import 'package:carte_scolaire/studio/calendar_logic.dart';
+import 'package:carte_scolaire/studio/calendar_templates.dart';
+import 'package:carte_scolaire/studio/studio_editor.dart';
+import 'package:carte_scolaire/studio/studio_models.dart';
+import 'package:carte_scolaire/studio/studio_render.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('calcul du calendrier', () {
+    test('grille de novembre 2026 (commence un dimanche)', () {
+      final g = monthGrid(2026, 11);
+      expect(g.first, [0, 0, 0, 0, 0, 0, 1]);
+      expect(g.expand((w) => w).where((d) => d > 0), hasLength(30));
+      expect(g.every((w) => w.length == 7), isTrue);
+    });
+
+    test('février bissextile et semaine commençant le dimanche', () {
+      expect(daysInMonth(2028, 2), 29);
+      expect(daysInMonth(2027, 2), 28);
+      expect(monthGrid(2026, 11, mondayFirst: false).first.first, 1);
+    });
+
+    test('Pâques et jours fériés', () {
+      expect(easterSunday(2026), DateTime.utc(2026, 4, 5));
+      expect(easterSunday(2027), DateTime.utc(2027, 3, 28));
+      final h = parseHolidays(defaultHolidaysBF(2026));
+      expect(h[(8, 5)], 'Indépendance');
+      expect(h[(4, 6)], 'Lundi de Pâques');
+      expect(h[(5, 14)], 'Ascension');
+      expect(parseHolidays('16/06 Tabaski\nligne invalide\n32/01 x'), {(6, 16): 'Tabaski'});
+    });
+  });
+
+  group('modèles', () {
+    final seed = CalendarSeed(year: 2027, org: 'Maquis Le Baobab', phone: '+226 70 00 00 00', address: 'Ouagadougou');
+
+    test('chaque modèle fabrique un document complet', () {
+      expect(calendarTemplates.length, greaterThanOrEqualTo(14));
+      expect(calendarTemplates.map((t) => t.id).toSet(), hasLength(calendarTemplates.length));
+      for (final t in calendarTemplates) {
+        final d = t.build(seed, t);
+        expect(d.pages, hasLength(t.yearly ? 1 : 13), reason: t.id);
+        expect(d.widthMm, formatById(t.format).widthMm);
+        final cals = d.pages.expand((p) => p.layers).where((l) => l.type == LayerType.calendar).toList();
+        expect(cals, isNotEmpty, reason: t.id);
+        expect(cals.every((l) => l.props['year'] == 2027), isTrue, reason: t.id);
+        if (!t.yearly) {
+          expect([for (final l in cals) l.props['month']], [for (var m = 1; m <= 12; m++) m], reason: t.id);
+        }
+      }
+    });
+
+    test('enregistrement JSON sans perte', () {
+      final t = calendarTemplates.first;
+      final d = t.build(seed, t);
+      final back = StudioDoc.fromJson(jsonDecode(jsonEncode(d.toJson())) as Map<String, dynamic>);
+      expect(jsonEncode(back.toJson()), jsonEncode(d.toJson()));
+    });
+
+    test('calques reliés : le texte change partout, le mois reste propre à chaque page', () {
+      final t = templateById('transport_express');
+      final d = t.build(seed, t);
+      final org = d.pages[1].layers.firstWhere((l) => l.tag == 'org');
+      org.text = 'Rakieta';
+      org.fontSize = 9;
+      d.propagate(org);
+      final others = d.pages.skip(2).map((p) => p.layers.firstWhere((l) => l.tag == 'org'));
+      expect(others.every((l) => l.text == 'Rakieta' && l.fontSize == 9), isTrue);
+      final cal = d.pages[1].layers.firstWhere((l) => l.type == LayerType.calendar);
+      cal.props['style'] = 'circles';
+      d.propagate(cal);
+      final march = d.pages[3].layers.firstWhere((l) => l.type == LayerType.calendar);
+      expect(march.props['style'], 'circles');
+      expect(march.props['month'], 3);
+      final title = d.pages[3].layers.firstWhere((l) => l.tag == 'month');
+      expect(autoText(title), 'Mars');
+    });
+
+    test('changer l\'année met tout à jour', () {
+      final t = templateById('annuel_a4');
+      final d = t.build(seed, t);
+      setDocumentYear(d, 2028);
+      final cal = d.pages.first.layers.firstWhere((l) => l.type == LayerType.calendar);
+      expect(cal.props['year'], 2028);
+      expect(d.pages.first.layers.any((l) => l.text == '2028'), isTrue);
+      expect(d.holidays, contains('Lundi de Pâques'));
+    });
+
+    test('palette : les couleurs du document suivent', () {
+      final pal = studioPalettes.first.copy();
+      expect(resolveColor('p', pal), pal.primary);
+      expect(resolveColor('none', pal), isNull);
+      expect(resolveColor('#FF112233', pal), const Color(0xFF112233));
+      expect(hexToColor(colorToHex(const Color(0x80ABCDEF))), const Color(0x80ABCDEF));
+    });
+  });
+
+  testWidgets('rendu de toutes les pages de chaque modèle', (tester) async {
+    final seed = CalendarSeed(year: 2027, org: 'Boutique Wend-Panga', phone: '70 00 00 00');
+    for (final t in calendarTemplates) {
+      final d = t.build(seed, t);
+      for (final p in d.pages.take(3)) {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: Center(child: FittedBox(child: StudioPageView(doc: d, page: p, u: 2, editing: true)))),
+        ));
+        expect(tester.takeException(), isNull, reason: '${t.id} / ${p.name}');
+      }
+    }
+  });
+
+  testWidgets('éditeur : ajouter un texte, le déplacer, annuler', (tester) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = templateById('entreprise_prestige');
+    final d = t.build(CalendarSeed(year: 2027, org: 'Test'), t);
+    await tester.pumpWidget(MaterialApp(home: StudioEditorScreen(doc: d)));
+    await tester.pumpAndSettle();
+    expect(find.text('Couverture'), findsOneWidget);
+
+    final before = d.pages.first.layers.length;
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Texte'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Bonne année');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(d.pages.first.layers, hasLength(before + 1));
+    final added = d.pages.first.layers.last;
+    expect(added.text, 'Bonne année');
+
+    final x0 = added.x;
+    await tester.drag(find.text('Bonne année'), const Offset(40, 0));
+    await tester.pumpAndSettle();
+    expect(added.x, greaterThan(x0));
+
+    // Barre d'outils du texte sélectionné.
+    expect(find.text('Police'), findsOneWidget);
+    await tester.tap(find.byTooltip('Annuler'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Changer de page.
+    await tester.tap(find.text('Janvier'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 2));
+  });
+}

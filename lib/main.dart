@@ -17,6 +17,7 @@ import 'services/license.dart';
 import 'services/photo_tools.dart';
 import 'sync/sync_controller.dart';
 import 'screens/students_screen.dart';
+import 'studio/studio_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -186,6 +187,7 @@ class _HomeShellState extends State<HomeShell> {
             AttendanceScreen(active: _key == 'presence')),
       _Dest('cards', Icons.badge_outlined, Icons.badge, 'Cartes',
           CardsScreen(key: _cards, onGoToPeople: () => go('people'))),
+      const _Dest('studio', Icons.brush_outlined, Icons.brush, 'Studio', StudioScreen()),
       _Dest('projects', Icons.folder_outlined, Icons.folder, 'Projets', ProjectsScreen(onOpened: () => go('hub'))),
     ];
     var index = dest.indexWhere((d) => d.key == _key);

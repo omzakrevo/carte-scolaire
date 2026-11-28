@@ -123,6 +123,8 @@ jobs:
   release:
     name: Publier la version
     needs: [android, windows]
+    # Les branches de test compilent sans publier : seule main crée une version.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

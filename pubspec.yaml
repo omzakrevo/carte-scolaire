@@ -42,6 +42,57 @@ flutter:
     - assets/sounds/
     - assets/fonts/
     - assets/models/
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/studio/Poppins-Regular.ttf
+        - asset: assets/fonts/studio/Poppins-Bold.ttf
+          weight: 700
+    - family: Anton
+      fonts:
+        - asset: assets/fonts/studio/Anton-Regular.ttf
+    - family: BebasNeue
+      fonts:
+        - asset: assets/fonts/studio/BebasNeue-Regular.ttf
+    - family: Pacifico
+      fonts:
+        - asset: assets/fonts/studio/Pacifico-Regular.ttf
+    - family: Lobster
+      fonts:
+        - asset: assets/fonts/studio/Lobster-Regular.ttf
+    - family: GreatVibes
+      fonts:
+        - asset: assets/fonts/studio/GreatVibes-Regular.ttf
+    - family: RussoOne
+      fonts:
+        - asset: assets/fonts/studio/RussoOne-Regular.ttf
+    - family: BlackOpsOne
+      fonts:
+        - asset: assets/fonts/studio/BlackOpsOne-Regular.ttf
+    - family: Bungee
+      fonts:
+        - asset: assets/fonts/studio/Bungee-Regular.ttf
+    - family: Graduate
+      fonts:
+        - asset: assets/fonts/studio/Graduate-Regular.ttf
+    - family: AlfaSlabOne
+      fonts:
+        - asset: assets/fonts/studio/AlfaSlabOne-Regular.ttf
+    - family: Righteous
+      fonts:
+        - asset: assets/fonts/studio/Righteous-Regular.ttf
+    - family: AbrilFatface
+      fonts:
+        - asset: assets/fonts/studio/AbrilFatface-Regular.ttf
+    - family: Staatliches
+      fonts:
+        - asset: assets/fonts/studio/Staatliches-Regular.ttf
+    - family: KaushanScript
+      fonts:
+        - asset: assets/fonts/studio/KaushanScript-Regular.ttf
+    - family: DMSerifDisplay
+      fonts:
+        - asset: assets/fonts/studio/DMSerifDisplay-Regular.ttf
 
 flutter_launcher_icons:
   android: true

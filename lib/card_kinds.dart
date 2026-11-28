@@ -175,12 +175,16 @@ const bulletinModule = 'bulletin';
 /// Option payante : même compte sur plusieurs appareils (données synchronisées).
 const syncModule = 'sync';
 
+/// Studio : calendriers et créations libres (puis t-shirts, maillots, documents…).
+const studioModule = 'studio';
+
 /// Tous les modules, avec leur nom, pour la page administrateur et l'écran licence.
 final allModules = <String, String>{
   for (final k in cardKinds) k.id: k.name,
   attendanceModule: 'Pointage des présences',
   bulletinModule: 'Gestion scolaire et bulletins',
   syncModule: 'Multi-appareil (synchronisation)',
+  studioModule: 'Studio (calendriers et créations)',
 };
 
 // ---------------------------------------------------------------------------
