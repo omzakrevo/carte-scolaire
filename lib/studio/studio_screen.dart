@@ -371,7 +371,7 @@ class _CalendarTemplatesScreenState extends State<CalendarTemplatesScreen> {
                         padding: const EdgeInsets.all(8),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(t.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Text('${t.formatName.split(' (').first}${t.yearly ? ' · 1 page' : ' · 13 pages'}',
+                          Text('${t.formatName.split(' (').first}${t.yearly ? ' · ${t.pageCount} page${t.pageCount > 1 ? 's' : ''}' : ' · 13 pages'}',
                               style: const TextStyle(fontSize: 11)),
                         ]),
                       ),

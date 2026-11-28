@@ -84,6 +84,10 @@ final studioPalettes = <StudioPalette>[
   StudioPalette(name: 'Lagune', primary: const Color(0xFF00695C), secondary: const Color(0xFF26C6DA), accent: const Color(0xFFFF7043), ink: const Color(0xFF102A27), paper: Colors.white),
   StudioPalette(name: 'Violet', primary: const Color(0xFF4A148C), secondary: const Color(0xFFAB47BC), accent: const Color(0xFFFFC107), ink: const Color(0xFF1A1A1A), paper: Colors.white),
   StudioPalette(name: 'Sahel', primary: const Color(0xFFB45309), secondary: const Color(0xFF15803D), accent: const Color(0xFF1D4ED8), ink: const Color(0xFF1C1917), paper: const Color(0xFFFFFDF7)),
+  StudioPalette(name: 'Santé', primary: const Color(0xFF1E3A8A), secondary: const Color(0xFF2E9E48), accent: const Color(0xFFD32F2F), ink: const Color(0xFF0F172A), paper: Colors.white),
+  StudioPalette(name: 'Agence', primary: const Color(0xFF2E2A7A), secondary: const Color(0xFFF28C00), accent: const Color(0xFFD32F2F), ink: const Color(0xFF1F1F2E), paper: Colors.white),
+  StudioPalette(name: 'Ciel', primary: const Color(0xFF1565C0), secondary: const Color(0xFF4FC3F7), accent: const Color(0xFFE53935), ink: const Color(0xFF0F172A), paper: Colors.white),
+  StudioPalette(name: 'Vert pharma', primary: const Color(0xFF138A3D), secondary: const Color(0xFFE65100), accent: const Color(0xFFD84315), ink: const Color(0xFF14261A), paper: Colors.white),
 ];
 
 String colorToHex(Color c) => '#${c.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
@@ -290,6 +294,7 @@ class StudioLayer {
     final keepMonth = props['month'];
     final keepYear = props['year'];
     final keepSide = props['side'];
+    final keepFrom = props['from'];
     final j = o.toJson();
     final c = StudioLayer.fromJson(jsonDecode(jsonEncode(j)) as Map<String, dynamic>);
     x = c.x;
@@ -317,6 +322,7 @@ class StudioLayer {
     if (keepMonth != null) props['month'] = keepMonth;
     if (keepYear != null) props['year'] = keepYear;
     if (keepSide != null) props['side'] = keepSide;
+    if (keepFrom != null) props['from'] = keepFrom;
     if (type == LayerType.garment) {
       // Le vêtement garde sa place sur chaque page (devant, dos).
       return;

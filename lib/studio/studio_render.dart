@@ -93,6 +93,18 @@ const studioIcons = <String, IconData>{
   'cadeau': Icons.card_giftcard,
   'maison': Icons.home,
   'travail': Icons.work,
+  'labo': Icons.science,
+  'pharmacie': Icons.local_pharmacy,
+  'diagnostic': Icons.biotech,
+  'outils': Icons.build,
+  'imprimante': Icons.print,
+  'idee': Icons.lightbulb,
+  'groupe': Icons.groups,
+  'banque': Icons.account_balance,
+  'beaute': Icons.face_retouching_natural,
+  'coiffure': Icons.content_cut,
+  'clim': Icons.ac_unit,
+  'mode': Icons.checkroom,
 };
 
 /// Sortes de motifs (dessinés par l'application, inspirés des tissus d'Afrique de l'Ouest).
@@ -116,6 +128,9 @@ String autoText(StudioLayer l) {
     'monthYear' => '${monthNamesFr[month - 1]} $year',
     'monthNum' => month.toString().padLeft(2, '0'),
     'year' => '$year',
+    'schoolYear' => '$year-${year + 1}',
+    'hijri' => hijriYears(year),
+    'yearVertical' => '$year'.split('').join('\n'),
     _ => l.text,
   };
 }
@@ -566,20 +581,26 @@ class CalendarBox extends StatelessWidget {
     final year = (p['year'] as num?)?.toInt() ?? DateTime.now().year;
     final holidays = parseHolidays(doc.holidays);
     if (p['mode'] == 'year') {
-      final cols = ((p['cols'] as num?)?.toInt() ?? 3).clamp(1, 12);
-      final rows = (12 / cols).ceil();
+      final from = ((p['from'] as num?)?.toInt() ?? 1).clamp(1, 12);
+      final count = ((p['count'] as num?)?.toInt() ?? 12).clamp(1, 12);
+      final months = [for (var i = 0; i < count; i++) ((from - 1 + i) % 12 + 1, year + (from - 1 + i) ~/ 12)];
+      final columns = p['layout'] == 'columns';
+      final cols = columns ? count : ((p['cols'] as num?)?.toInt() ?? 3).clamp(1, 12);
+      final rows = (count / cols).ceil();
       final gap = ((p['gap'] as num?)?.toDouble() ?? 3) * u;
       return LayoutBuilder(builder: (context, c) {
-        final cw = (c.maxWidth - gap * (cols - 1)) / cols;
-        final ch = (c.maxHeight - gap * (rows - 1)) / rows;
+        final cw = math.max(0.0, (c.maxWidth - gap * (cols - 1)) / cols);
+        final ch = math.max(0.0, (c.maxHeight - gap * (rows - 1)) / rows);
         return Stack(children: [
-          for (var m = 1; m <= 12; m++)
+          for (final (i, (m, y)) in months.indexed)
             Positioned(
-              left: ((m - 1) % cols) * (cw + gap),
-              top: ((m - 1) ~/ cols) * (ch + gap),
+              left: (i % cols) * (cw + gap),
+              top: (i ~/ cols) * (ch + gap),
               width: cw,
               height: ch,
-              child: _Month(doc: doc, layer: layer, year: year, month: m, holidays: holidays, u: u, mini: true),
+              child: columns
+                  ? _MonthColumn(doc: doc, layer: layer, year: y, month: m, index: i, holidays: holidays, u: u)
+                  : _Month(doc: doc, layer: layer, year: y, month: m, holidays: holidays, u: u, mini: true, index: i),
             ),
         ]);
       });
@@ -597,6 +618,7 @@ class _Month extends StatelessWidget {
   final Map<(int, int), String> holidays;
   final double u;
   final bool mini;
+  final int index;
 
   const _Month({
     required this.doc,
@@ -606,6 +628,7 @@ class _Month extends StatelessWidget {
     required this.holidays,
     required this.u,
     required this.mini,
+    this.index = 0,
   });
 
   @override
@@ -623,7 +646,7 @@ class _Month extends StatelessWidget {
     final todayFill = col('holidayFill', 'none');
     final style = p['style'] as String? ?? 'grid';
     final showTitle = p['title'] as bool? ?? true;
-    final showLegend = !mini && (p['legend'] as bool? ?? true);
+    final showLegend = mini ? p['miniLegend'] == true : (p['legend'] as bool? ?? true);
     final mondayFirst = p['mondayFirst'] as bool? ?? true;
     final titleFont = fontFamily(p['titleFont'] as String? ?? layer.font);
     final bodyFont = fontFamily(layer.font);
@@ -649,7 +672,9 @@ class _Month extends StatelessWidget {
       final cellW = w / 7;
       final gap = style == 'rounded' || style == 'circles' ? math.min(cellW, rowH) * 0.08 : 0.0;
       final numSize = math.min(rowH * (mini ? 0.62 : 0.42), cellW * (mini ? 0.5 : 0.42));
-      final titleText = '${monthNamesFr[month - 1]}${showYear ? ' $year' : ''}';
+      final numbered = p['numbered'] as bool? ?? false;
+      final titleText = '${numbered ? '${month.toString().padLeft(2, '0')}  ' : ''}${monthNamesFr[month - 1]}${showYear ? ' $year' : ''}';
+      final band = monthBandColor(p, pal, index);
 
       Widget cell(int ci, int day) {
         if (day == 0) return const SizedBox.shrink();
@@ -736,9 +761,14 @@ class _Month extends StatelessWidget {
         if (showTitle)
           SizedBox(
             height: titleH,
+            child: Padding(
+            padding: EdgeInsets.only(bottom: band == null ? 0 : titleH * 0.08),
+            child: Container(
+            padding: band == null ? null : EdgeInsets.symmetric(horizontal: titleH * 0.3, vertical: titleH * 0.1),
+            decoration: band == null ? null : BoxDecoration(color: band, borderRadius: BorderRadius.circular(titleH * 0.25)),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              alignment: mini ? Alignment.center : Alignment.centerLeft,
+              alignment: mini || band != null ? Alignment.center : Alignment.centerLeft,
               child: Text(titleUpper ? titleText.toUpperCase() : titleText,
                   style: TextStyle(
                     fontFamily: titleFont,
@@ -749,6 +779,8 @@ class _Month extends StatelessWidget {
                     color: titleColor,
                   )),
             ),
+          ),
+          ),
           ),
         Container(
           height: headH,
@@ -797,6 +829,140 @@ class _Month extends StatelessWidget {
             ),
           ),
       ]);
+    });
+  }
+}
+
+/// Couleurs « arc-en-ciel » pour les bandeaux de mois.
+const monthRainbow = <Color>[
+  Color(0xFF2E7D32), Color(0xFFF9A825), Color(0xFFEF6C00), Color(0xFFC62828),
+  Color(0xFF6A1B9A), Color(0xFF1565C0), Color(0xFF00838F), Color(0xFF558B2F),
+  Color(0xFFAD1457), Color(0xFF5D4037), Color(0xFF283593), Color(0xFF00695C),
+];
+
+/// Couleur du bandeau d'un mois (fixe, alternée ou arc-en-ciel), ou null.
+Color? monthBandColor(Map<String, dynamic> p, StudioPalette pal, int index) {
+  if (p['rainbow'] == true) return monthRainbow[index % monthRainbow.length];
+  final a = resolveColor(p['titleFill'] as String? ?? 'none', pal);
+  if (a == null) return null;
+  if (index.isOdd) return resolveColor(p['titleFill2'] as String? ?? 'none', pal) ?? a;
+  return a;
+}
+
+/// Un mois en colonne : une ligne par jour (lettre, numéro, fête), dimanches en couleur.
+class _MonthColumn extends StatelessWidget {
+  final StudioDoc doc;
+  final StudioLayer layer;
+  final int year;
+  final int month;
+  final int index;
+  final Map<(int, int), String> holidays;
+  final double u;
+
+  const _MonthColumn({
+    required this.doc,
+    required this.layer,
+    required this.year,
+    required this.month,
+    required this.index,
+    required this.holidays,
+    required this.u,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = layer.props;
+    final pal = doc.palette;
+    Color? col(String key, String def) => resolveColor(p[key] as String? ?? def, pal);
+    final ink = col('ink', 'i') ?? Colors.black;
+    final sunday = col('sunday', 'a') ?? Colors.red;
+    final band = monthBandColor({...p, 'titleFill': p['titleFill'] ?? 'p'}, pal, index) ?? pal.primary;
+    final titleColor = col('titleColor', 'w') ?? Colors.white;
+    final sundayFill = col('weekendFill', 'none') ?? sunday.withValues(alpha: 0.18);
+    final satFill = col('satFill', 'none');
+    final cellFill = col('cellFill', 'w');
+    final lineColor = col('lines', '#33000000') ?? Colors.black26;
+    final titleFont = fontFamily(p['titleFont'] as String? ?? layer.font);
+    final bodyFont = fontFamily(layer.font);
+    final numbered = p['numbered'] as bool? ?? false;
+    final showYear = p['titleYear'] as bool? ?? false;
+    final upper = p['titleUpper'] as bool? ?? true;
+    final days = daysInMonth(year, month);
+    var title = '${numbered ? '${month.toString().padLeft(2, '0')}  ' : ''}${monthNamesFr[month - 1]}${showYear ? ' $year' : ''}';
+    if (upper) title = title.toUpperCase();
+
+    return LayoutBuilder(builder: (context, c) {
+      final w = c.maxWidth;
+      final h = c.maxHeight;
+      if (w <= 0 || h <= 0) return const SizedBox.shrink();
+      final headH = math.min(h * 0.07, w * 0.4);
+      final rowH = (h - headH) / 31;
+      final r = math.min(w * 0.08, headH * 0.4);
+      final letterW = math.min(rowH * 1.3, w * 0.22);
+      final numW = math.min(rowH * 1.7, w * 0.25);
+      final fs = rowH * 0.62;
+      final line = math.max(0.3, 0.2 * u);
+
+      Widget row(int d) {
+        if (d > days) return SizedBox(height: rowH);
+        final wd = DateTime.utc(year, month, d).weekday;
+        final hol = holidays[(month, d)];
+        final red = wd == 7 || hol != null;
+        final fill = red ? sundayFill : (wd == 6 ? satFill : null);
+        final fg = red ? sunday : ink;
+        final style = TextStyle(fontFamily: bodyFont, fontSize: fs, height: 1, color: fg);
+        return Container(
+          height: rowH,
+          decoration: BoxDecoration(
+            color: fill,
+            border: Border(bottom: BorderSide(color: lineColor, width: line)),
+          ),
+          child: Row(children: [
+            SizedBox(
+              width: letterW,
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(dayLetterFr[wd - 1], style: style.copyWith(fontWeight: FontWeight.w600))),
+            ),
+            SizedBox(
+              width: numW,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text('$d', style: style.copyWith(fontWeight: FontWeight.w800)),
+              ),
+            ),
+            Expanded(
+              child: hol == null || hol.isEmpty
+                  ? const SizedBox.shrink()
+                  : Text(hol,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style.copyWith(fontSize: fs * 0.72, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        );
+      }
+
+      return Container(
+        decoration: BoxDecoration(color: cellFill, borderRadius: BorderRadius.circular(r)),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(r),
+          border: Border.all(color: band, width: math.max(0.5, 0.35 * u)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            height: headH,
+            color: band,
+            padding: EdgeInsets.symmetric(horizontal: headH * 0.15, vertical: headH * 0.12),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(title,
+                  style: TextStyle(fontFamily: titleFont, fontSize: headH * 0.6, height: 1, fontWeight: FontWeight.w700, color: titleColor)),
+            ),
+          ),
+          for (var d = 1; d <= 31; d++) row(d),
+        ]),
+      );
     });
   }
 }

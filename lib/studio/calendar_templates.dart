@@ -38,6 +38,7 @@ class CalendarTemplate {
   final String format;
   final String palette;
   final bool yearly;
+  final int pageCount; // pages d'un calendrier annuel (2 = un semestre par page)
   final StudioDoc Function(CalendarSeed seed, CalendarTemplate t) build;
 
   const CalendarTemplate({
@@ -48,6 +49,7 @@ class CalendarTemplate {
     required this.palette,
     required this.build,
     this.yearly = false,
+    this.pageCount = 1,
   });
 
   String get formatName => formatById(format).name;
@@ -61,6 +63,7 @@ const calendarCategories = {
   'entreprise': 'Entreprises',
   'ecole': 'Écoles',
   'eglise': 'Églises / associations',
+  'famille': 'Anniversaires / famille',
 };
 
 // ---------------------------------------------------------------------------
@@ -188,7 +191,18 @@ StudioLayer _cal(double x, double y, double w, double h,
         double gap = 3,
         bool legend = true,
         String? holidayFill,
-        bool titleUpper = false}) =>
+        bool titleUpper = false,
+        String? layout,
+        int? from,
+        int? count,
+        bool numbered = false,
+        bool rainbow = false,
+        String? titleFill,
+        String? titleFill2,
+        String? weekendFill,
+        String? satFill,
+        bool titleYear = false,
+        bool miniLegend = false}) =>
     StudioLayer(
       type: LayerType.calendar,
       x: x,
@@ -216,6 +230,17 @@ StudioLayer _cal(double x, double y, double w, double h,
         'legend': legend,
         if (holidayFill != null) 'holidayFill': holidayFill,
         'titleUpper': titleUpper,
+        if (layout != null) 'layout': layout,
+        if (from != null) 'from': from,
+        if (count != null) 'count': count,
+        if (numbered) 'numbered': true,
+        if (rainbow) 'rainbow': true,
+        if (titleFill != null) 'titleFill': titleFill,
+        if (titleFill2 != null) 'titleFill2': titleFill2,
+        if (weekendFill != null) 'weekendFill': weekendFill,
+        if (satFill != null) 'satFill': satFill,
+        if (titleYear) 'titleYear': true,
+        if (miniLegend) 'miniLegend': true,
       },
     );
 
@@ -283,6 +308,43 @@ StudioDoc _single(CalendarSeed s, CalendarTemplate t, StudioPage Function() page
   _applyImages(doc, s);
   return doc;
 }
+
+/// Calendrier annuel en plusieurs pages (ex. un semestre par page).
+StudioDoc _multi(CalendarSeed s, CalendarTemplate t, List<(String, StudioPage Function())> pages) {
+  final doc = _single(s, t, pages.first.$2);
+  doc.pages
+    ..clear()
+    ..addAll([for (final (name, build) in pages) build()..name = name]);
+  _applyImages(doc, s);
+  return doc;
+}
+
+/// Coordonnées l'une sous l'autre (téléphone, adresse, site).
+List<StudioLayer> _contactsCol(CalendarSeed s, double x, double y, double w,
+    {double size = 3.6, String color = 'i', String iconColor = 'p', double step = 7}) {
+  final items = <(String, String, String)>[
+    if (s.phone.isNotEmpty) ('telephone', s.phone, 'phone'),
+    if (s.address.isNotEmpty) ('adresse', s.address, 'addr'),
+    if (s.website.isNotEmpty) ('web', s.website, 'web'),
+  ];
+  return [
+    for (var i = 0; i < items.length; i++) ...[
+      _ico(items[i].$1, x, y + i * step, size * 1.3, color: iconColor, tag: '${items[i].$3}_ico'),
+      _t(items[i].$2, x + size * 1.7, y + i * step, w - size * 1.7, size * 1.3, size: size, color: color, tag: items[i].$3),
+    ],
+  ];
+}
+
+/// Liste de services avec icônes rondes.
+List<StudioLayer> _services(List<(String, String)> items, double x, double y, double w,
+    {double step = 12, double icon = 8, double size = 3.4, String color = 'p', String iconBg = 'p'}) => [
+      for (var i = 0; i < items.length; i++) ...[
+        _ico(items[i].$1, x, y + i * step, icon, color: 'w', bg: iconBg, tag: 'service${i + 1}_ico'),
+        _t(items[i].$2, x + icon + 2, y + i * step, w - icon - 2, icon, size: size, color: color, bold: true, valign: 0.5, tag: 'service${i + 1}'),
+      ],
+    ];
+
+StudioLayer _faded(StudioLayer l, double opacity) => l..opacity = opacity;
 
 /// Place le logo et la photo fournis dans les emplacements prévus.
 void _applyImages(StudioDoc doc, CalendarSeed s) {
@@ -683,6 +745,248 @@ final calendarTemplates = <CalendarTemplate>[
               _t(_org(s), 10, 136, 90, 11, font: 'AlfaSlabOne', size: 4, color: 'p', tag: 'org'),
               _t([s.phone, s.address].where((e) => e.isNotEmpty).join('  ·  '), 100, 136, 100, 11, size: 3, color: 'w', align: 2, tag: 'phone'),
             ])),
+  ),
+  // 15. Mural en colonnes — un jour par ligne, 12 mois côte à côte.
+  CalendarTemplate(
+    id: 'mural_colonnes',
+    name: 'Mural en colonnes',
+    category: 'entreprise',
+    format: 'a3l',
+    palette: 'Vert pharma',
+    yearly: true,
+    build: (s, t) => _single(s, t, () => StudioPage(background: 'w', layers: [
+          _box(0, 0, 420, 60, fill: 'p', gradient: '#FF0B5D2A', gAngle: 0),
+          _box(-20, 50, 290, 12, fill: 'w', rot: -3),
+          _img(10, 8, 40, 40, tag: 'logo', fit: 'contain', hint: 'Logo'),
+          _t(_org(s), 55, 6, 240, 36, font: 'Lobster', size: 24, color: 'w', tag: 'org', shadow: true),
+          _t('${s.year}', 300, 2, 110, 42, font: 'Anton', size: 34, color: 'w', align: 2, shadow: true),
+          _t('', 340, 44, 70, 9, size: 4, color: 'w', bg: 'a', auto: 'hijri', year: s.year, align: 1, bold: true, radius: 2, tag: 'hijri'),
+          _t(_slogan(s), 10, 64, 300, 13, size: 9, color: 'a', bold: true, upper: true, tag: 'slogan'),
+          _t('Bonne année', 320, 64, 90, 13, font: 'KaushanScript', size: 9, color: 'p', align: 2, tag: 'voeux'),
+          _box(0, 79, 420, 12, fill: 'p'),
+          _t('Vos produits · vos services · votre activité', 10, 80, 400, 10, size: 6, color: 'w', bold: true, upper: true, align: 1, tag: 'activites'),
+          _cal(8, 96, 404, 174, year: s.year, yearMode: true, layout: 'columns', gap: 3, font: 'Poppins', titleFill: 'p', titleColor: 'w', weekendFill: '#40E65100', satFill: '#1A138A3D', sunday: 's'),
+          _box(0, 275, 420, 22, fill: 'p'),
+          ..._contacts(s, 14, 282, 392, size: 4.4, color: 'w', iconColor: 's'),
+        ])),
+  ),
+
+  // 16. Chevalet 12 mois — services à gauche, toute l'année d'un coup d'œil.
+  CalendarTemplate(
+    id: 'chevalet_12mois',
+    name: 'Chevalet 12 mois',
+    category: 'entreprise',
+    format: 'chevalet',
+    palette: 'Santé',
+    yearly: true,
+    build: (s, t) => _single(s, t, () => StudioPage(background: '#FFF1F6FC', layers: [
+          _img(6, 5, 50, 22, tag: 'logo', fit: 'contain', hint: 'Logo'),
+          _t(_org(s), 6, 28, 52, 10, font: 'RussoOne', size: 5, color: 'p', tag: 'org'),
+          _t(_slogan(s), 6, 38, 52, 8, size: 2.8, color: 's', tag: 'slogan'),
+          ..._services([('labo', 'Équipements'), ('pharmacie', 'Consommables'), ('diagnostic', 'Diagnostic'), ('outils', 'Maintenance')], 6, 52, 52,
+              step: 18, icon: 10, size: 3.2),
+          _img(62, 5, 100, 22, radius: 3, hint: 'Photo (bandeau)'),
+          _t('${s.year}', 162, 1, 44, 27, font: 'RussoOne', size: 20, color: 'p', align: 2, shadow: true),
+          _t('Votre activité principale', 62, 29, 142, 6, size: 3, color: 'w', bg: 'p', bold: true, align: 1, radius: 2, tag: 'activites'),
+          _cal(62, 38, 142, 92, year: s.year, yearMode: true, cols: 4, gap: 2.5, style: 'clean', title: true, titleFill: 'p', titleFill2: 's', titleColor: 'w', titleUpper: true, headFill: 'none', headText: 'p', font: 'Poppins'),
+          _box(0, 133, 210, 15, fill: 'p'),
+          ..._contacts(s, 8, 137, 194, size: 3, color: 'w', iconColor: 's'),
+        ])),
+  ),
+
+  // 17. Année scolaire — de septembre à août, photos et résultats.
+  CalendarTemplate(
+    id: 'ecole_annee_scolaire',
+    name: 'Année scolaire',
+    category: 'ecole',
+    format: 'a3l',
+    palette: 'Ciel',
+    yearly: true,
+    build: (s, t) => _single(s, t, () => StudioPage(background: '#FFDDF0FB', layers: [
+          _box(0, 0, 420, 6, fill: 'p'),
+          _img(10, 12, 38, 38, tag: 'logo', fit: 'contain', hint: 'Logo'),
+          _t('GROUPE SCOLAIRE', 52, 12, 200, 9, font: 'RussoOne', size: 6, color: 'a', tag: 'kicker'),
+          _t(_org(s), 52, 21, 230, 18, font: 'RussoOne', size: 13, color: 'p', upper: true, tag: 'org'),
+          _t(s.slogan.isEmpty ? 'Maternelle · Primaire · Secondaire' : s.slogan, 52, 41, 230, 8, size: 4.2, color: 'w', bg: 'a', bold: true, upper: true, tag: 'slogan'),
+          for (var i = 0; i < 3; i++) ...[
+            _img(12 + i * 92.0, 54, 86, 52, tag: 'galerie${i + 1}', radius: 2, stroke: 'w', strokeWidth: 1.5),
+            _t('Activité ${i + 1}', 12 + i * 92.0, 107, 86, 6, size: 3, color: 'w', bg: 'a', align: 1, tag: 'legende${i + 1}'),
+          ],
+          _img(300, 12, 100, 100, circle: true, stroke: 'w', strokeWidth: 3, hint: 'Photo de l\'école'),
+          _box(332, 4, 36, 18, fill: 'p', radius: 4),
+          _t('${s.year}', 332, 5, 36, 16, font: 'RussoOne', size: 9, color: 'w', align: 1),
+          _t('ANNÉE SCOLAIRE', 12, 116, 70, 8, font: 'RussoOne', size: 5, color: 'p', valign: 0.5),
+          _t('', 82, 116, 70, 8, font: 'RussoOne', size: 5, color: 'a', auto: 'schoolYear', year: s.year, valign: 0.5),
+          _cal(12, 126, 292, 140, year: s.year, yearMode: true, layout: 'columns', from: 9, gap: 2, font: 'Poppins', titleFill: 'p', titleColor: 'w'),
+          _box(310, 116, 100, 150, fill: 'w', radius: 3),
+          _t('RÉSULTATS AUX EXAMENS', 310, 116, 100, 10, size: 4.2, color: 'w', bg: '#FF2E9E48', bold: true, align: 1, valign: 0.5, tag: 'resultats'),
+          for (final (i, e) in ['CEP', 'BEPC', 'BAC', 'CAP', 'CONCOURS'].indexed) ...[
+            _t(e, 314, 130 + i * 27.0, 30, 12, size: 3.6, color: 'w', bg: 'a', bold: true, align: 1, valign: 0.5, tag: 'examen${i + 1}'),
+            _t('Taux de réussite : … %', 347, 130 + i * 27.0, 60, 12, size: 3.4, color: 'i', valign: 0.5, tag: 'taux${i + 1}'),
+          ],
+          _box(0, 270, 420, 27, fill: 'p'),
+          ..._contacts(s, 14, 279, 392, size: 4.4, color: 'w', iconColor: 's'),
+        ])),
+  ),
+
+  // 18. Anniversaire — grande photo, cadres, année verticale.
+  CalendarTemplate(
+    id: 'anniversaire_photos',
+    name: 'Anniversaire en photos',
+    category: 'famille',
+    format: 'a3',
+    palette: 'Bleu pro',
+    yearly: true,
+    build: (s, t) => _single(s, t, () => StudioPage(background: '#FFD6E9FB', layers: [
+          _t('JOYEUX ANNIVERSAIRE', 10, 8, 200, 14, size: 9, color: 'i', bg: 'w', spacing: 2.5, bold: true, tag: 'titre'),
+          _img(70, 30, 140, 212, hint: 'Photo principale'),
+          _t('Reine', 22, 58, 40, 13, size: 7, color: 'i', bg: '#FFF9C623', align: 1, bold: true, tag: 'surnom'),
+          _t(s.org.isEmpty ? 'Prénom' : s.org, 10, 74, 110, 26, size: 18, color: 'p', bg: 'w', upper: true, tag: 'org'),
+          _t('En ce jour unique, je célèbre ta vie et tout l\'amour que nous partageons. Joyeux anniversaire !', 10, 106, 64, 40, size: 3.8, color: 'i', tag: 'message'),
+          _img(10, 152, 58, 70, tag: 'galerie1', stroke: 'w', strokeWidth: 3),
+          for (var i = 0; i < 3; i++) _img(222, 10 + i * 80.0, 66, 74, tag: 'galerie${i + 2}', stroke: 'w', strokeWidth: 3),
+          _box(-20, 238, 340, 10, fill: 'a', rot: -4),
+          _box(0, 248, 297, 172, fill: 'p'),
+          _box(10, 262, 66, 148, fill: 'w', radius: 3),
+          _t('VŒUX POUR LA NOUVELLE ANNÉE', 14, 266, 58, 32, font: 'Anton', size: 9, color: 'p', tag: 'voeux_titre'),
+          _t('■ Santé, bonheur et réussite pour toi et les tiens.\n\n■ Que chaque jour soit une fête.', 14, 302, 58, 100, size: 3.6, color: 'i', tag: 'voeux'),
+          _t('', 80, 260, 22, 152, font: 'Anton', size: 30, color: 'a', align: 1, auto: 'yearVertical', year: s.year),
+          _box(104, 258, 186, 156, fill: 'w', radius: 3),
+          _cal(107, 262, 180, 148, year: s.year, yearMode: true, cols: 4, gap: 3, style: 'clean', title: true, numbered: true, titleFill: 'p', titleColor: 'w', headFill: 'none', headText: 'p', font: 'Poppins'),
+        ])),
+  ),
+
+  // 19. Agence — onglets de couleur numérotés.
+  CalendarTemplate(
+    id: 'agence_couleurs',
+    name: 'Agence couleurs',
+    category: 'entreprise',
+    format: 'a4l',
+    palette: 'Agence',
+    yearly: true,
+    build: (s, t) => _single(s, t, () => StudioPage(background: 'w', layers: [
+          _img(10, 6, 60, 24, tag: 'logo', fit: 'contain', hint: 'Logo'),
+          _box(8, 34, 106, 104, fill: '#FFF5F5F7', radius: 3),
+          _t('NOTRE FORCE', 12, 38, 98, 7, size: 4.4, color: 's', bold: true, tag: 'bloc1_titre'),
+          _t('Une équipe jeune et créative, à votre écoute pour réussir vos projets.', 12, 46, 98, 30, size: 3.2, color: 'i', tag: 'bloc1'),
+          _t('NOS DOMAINES D\'EXPERTISE', 12, 80, 98, 7, size: 4.4, color: 's', bold: true, tag: 'bloc2_titre'),
+          _t('Communication, impression, création graphique, événementiel, marketing digital…', 12, 88, 98, 46, size: 3.2, color: 'i', tag: 'bloc2'),
+          _t('${s.year}', 10, 142, 104, 32, font: 'RussoOne', size: 26, color: 'i'),
+          _t(_org(s), 120, 6, 168, 14, font: 'BebasNeue', size: 12, color: 's', align: 2, upper: true, tag: 'org'),
+          _t(_slogan(s), 120, 20, 168, 10, font: 'BebasNeue', size: 6, color: 'p', align: 2, upper: true, tag: 'slogan'),
+          _faded(_img(122, 34, 168, 138, hint: 'Photo de fond'), 0.45),
+          _cal(124, 36, 164, 134, year: s.year, yearMode: true, cols: 4, gap: 3, style: 'rounded', title: true, rainbow: true, numbered: true, titleColor: 'w', headFill: 'none', headText: 'i', cellFill: '#D9FFFFFF', font: 'Poppins'),
+          _box(-10, 176, 320, 6, fill: 's', rot: -1.5),
+          _box(0, 180, 297, 30, fill: 'p'),
+          ..._contacts(s, 12, 190, 273, size: 3.6, color: 'w', iconColor: 's'),
+        ])),
+  ),
+
+  // 20. Mural services — un semestre par page, recto et verso.
+  CalendarTemplate(
+    id: 'mural_semestres',
+    name: 'Mural 2 semestres',
+    category: 'boutique',
+    format: 'a3l',
+    palette: 'Ciel',
+    yearly: true,
+    pageCount: 2,
+    build: (s, t) => _multi(s, t, [
+      for (final half in [0, 1])
+        (
+          half == 0 ? 'Janvier – Juin' : 'Juillet – Décembre',
+          () => StudioPage(background: '#FFEAF4FD', layers: [
+                _img(12, 8, 70, 30, tag: 'logo', fit: 'contain', hint: 'Logo'),
+                _t(_org(s), 12, 38, 90, 10, font: 'RussoOne', size: 6, color: 'p', tag: 'org'),
+                _t('• Service 1     • Service 2\n• Service 3     • Service 4', 110, 8, 200, 34, size: 5, bold: true, color: 'p', upper: true, tag: 'services'),
+                _img(318, 6, 94, 44, radius: 3, hint: 'Vos produits'),
+                _cal(12, 54, 330, 210, year: s.year, yearMode: true, layout: 'columns', from: half == 0 ? 1 : 7, count: 6, gap: 2, font: 'Poppins', titleFill: 'p', titleColor: 'w', weekendFill: '#261565C0', satFill: '#12000000'),
+                _t('${s.year}', 348, 56, 66, 42, font: 'Lobster', size: 28, color: 'p', align: 1, shadow: true),
+                _t(half == 0 ? '1er semestre' : '2e semestre', 348, 98, 66, 8, size: 4, color: 's', align: 1, bold: true, tag: 'semestre${half + 1}'),
+                _img(350, 110, 62, 72, tag: 'produit${half * 2 + 1}', radius: 3),
+                _img(350, 188, 62, 72, tag: 'produit${half * 2 + 2}', radius: 3),
+                _t(_slogan(s), 60, 267, 300, 9, size: 4.6, color: 'a', bg: 'w', align: 1, bold: true, radius: 4, tag: 'slogan'),
+                _box(0, 280, 420, 17, fill: 'p'),
+                ..._contacts(s, 14, 284, 392, size: 4, color: 'w', iconColor: 's'),
+              ]),
+        ),
+    ]),
+  ),
+
+  // 21. Grande photo et cartes arrondies.
+  CalendarTemplate(
+    id: 'photo_cartes',
+    name: 'Photo et cartes',
+    category: 'entreprise',
+    format: 'a3l',
+    palette: 'Faso',
+    yearly: true,
+    build: (s, t) => _single(s, t, () => StudioPage(background: 'w', layers: [
+          _img(130, 0, 290, 270, hint: 'Grande photo de fond'),
+          _box(130, 0, 290, 270, fill: 'w', opacity: 0.35),
+          _img(10, 8, 30, 30, tag: 'logo', fit: 'contain', hint: 'Logo'),
+          _t(_org(s), 42, 8, 120, 18, font: 'BebasNeue', size: 14, color: 'p', tag: 'org'),
+          _t(_slogan(s), 42, 26, 120, 8, size: 4, color: 'i', tag: 'slogan'),
+          _img(10, 62, 76, 76, circle: true, stroke: 'p', strokeWidth: 2, tag: 'rond1'),
+          _img(80, 48, 56, 56, circle: true, stroke: 'p', strokeWidth: 2, tag: 'rond2'),
+          _img(72, 110, 48, 48, circle: true, stroke: 'p', strokeWidth: 2, tag: 'rond3'),
+          _t('Faites confiance à', 10, 166, 120, 10, size: 6, color: 'i', tag: 'accroche1'),
+          _t('Votre slogan fort', 10, 176, 120, 22, font: 'Anton', size: 16, color: 'p', tag: 'accroche2'),
+          for (var i = 0; i < 3; i++) _t('Service ${i + 1}', 10 + i * 40.0, 202, 36, 8, size: 3.6, color: 'w', bg: 'p', align: 1, tag: 'pill${i + 1}'),
+          ..._contactsCol(s, 10, 218, 118, size: 3.8),
+          _t('Bonne et heureuse année', 160, 12, 170, 12, size: 8, color: 'p', tag: 'voeux'),
+          _t('${s.year}', 160, 24, 160, 42, font: 'Anton', size: 34, color: 'p'),
+          _cal(160, 72, 250, 180, year: s.year, yearMode: true, cols: 4, gap: 5, style: 'rounded', title: true, titleColor: 'p', titleFont: 'Poppins', headFill: 'none', headText: 'p', cellFill: '#E6FFFFFF', font: 'Poppins'),
+          _t('Nos partenaires : …', 160, 258, 250, 8, size: 3.6, color: 'i', align: 2, tag: 'partenaires'),
+          _pat('chevrons', 0, 272, 420, 25, size: 8, bg: 'w', c1: 'p', c2: 'p', c3: 'p', opacity: 0.6),
+        ])),
+  ),
+
+  // 22. Boutique services — onglets alternés et fêtes sous chaque mois.
+  CalendarTemplate(
+    id: 'boutique_services',
+    name: 'Boutique et services',
+    category: 'boutique',
+    format: 'a3',
+    palette: 'Wax rose',
+    yearly: true,
+    build: (s, t) => _single(s, t, () => StudioPage(background: 'w', layers: [
+          _box(170, -40, 180, 120, fill: 'p', oval: true, opacity: 0.85),
+          _img(20, 6, 70, 34, tag: 'logo', fit: 'contain', hint: 'Logo'),
+          _img(120, 20, 170, 150, hint: 'Photo (vous ou vos produits)'),
+          _t('Services', 18, 46, 60, 14, size: 8, color: 'w', bg: '#FF2E7D32', bold: true, align: 1, radius: 4, tag: 'services_titre', shadow: true),
+          _box(10, 62, 110, 92, fill: 'p', radius: 6),
+          _t('• Service 1\n• Service 2\n• Service 3\n• Service 4\n• Service 5\n• Etc…', 16, 66, 100, 84, size: 6, color: 'w', bold: true, tag: 'services'),
+          _t('${s.year}', 14, 156, 100, 30, font: 'AbrilFatface', size: 24, color: '#FF2E7D32'),
+          _t('Anniversaire · Mariage · Fêtes · Cadeaux…', 130, 172, 160, 16, size: 4.2, color: 'i', tag: 'occasions'),
+          _box(10, 192, 277, 12, fill: 'p'),
+          _t('BONNE ET HEUREUSE ANNÉE ${s.year}', 10, 193, 277, 10, size: 5.4, color: 'w', bold: true, align: 1, valign: 0.5, tag: 'voeux'),
+          _cal(10, 210, 277, 178, year: s.year, yearMode: true, cols: 4, gap: 5, style: 'clean', title: true, titleFont: 'AbrilFatface', titleFill: 'p', titleFill2: '#FF2E7D32', titleColor: 'w', headFill: 'p', headText: 'w', holidayFill: 'p', miniLegend: true, font: 'Poppins'),
+          ..._contacts(s, 14, 398, 270, size: 4.4, color: 'i', iconColor: 'p'),
+        ])),
+  ),
+
+  // 23. Félicitations — portrait, année verticale, mois en 3 colonnes.
+  CalendarTemplate(
+    id: 'felicitations',
+    name: 'Félicitations',
+    category: 'famille',
+    format: 'a3',
+    palette: 'Terre',
+    yearly: true,
+    build: (s, t) => _single(s, t, () => StudioPage(background: '#FFFBF5EC', layers: [
+          _img(0, 0, 160, 230, hint: 'Portrait'),
+          _img(190, 12, 40, 40, tag: 'logo', fit: 'contain', hint: 'Logo'),
+          _img(240, 12, 40, 40, tag: 'logo2', fit: 'contain', hint: 'Logo 2'),
+          _t('Félicitations', 168, 60, 124, 22, font: 'GreatVibes', size: 16, color: 'p', align: 1, tag: 'titre'),
+          _t('pour votre diplôme', 168, 82, 124, 10, size: 5, color: 'p', bold: true, upper: true, align: 1, tag: 'occasion'),
+          _box(166, 100, 126, 44, fill: 'p', radius: 22),
+          _t(s.org.isEmpty ? 'Prénom NOM' : s.org, 172, 104, 114, 22, font: 'DMSerifDisplay', size: 10, color: 'w', align: 1, valign: 0.5, tag: 'org'),
+          _t(s.slogan.isEmpty ? 'Titre · date' : s.slogan, 172, 126, 114, 12, size: 3.6, color: 's', align: 1, tag: 'slogan'),
+          _cal(20, 238, 232, 166, year: s.year, yearMode: true, cols: 3, gap: 5, style: 'clean', title: true, titleFill: 'p', titleColor: 'w', titleFont: 'DMSerifDisplay', headFill: 'none', headText: 'p', font: 'Poppins'),
+          _t('', 258, 236, 30, 170, font: 'RussoOne', size: 30, color: 'p', align: 1, auto: 'yearVertical', year: s.year),
+          _t('Avec l\'amour de la famille', 20, 408, 257, 8, size: 3.6, color: 'p', align: 1, tag: 'signature'),
+        ])),
   ),
 ];
 

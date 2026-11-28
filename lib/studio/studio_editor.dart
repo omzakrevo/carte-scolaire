@@ -529,7 +529,52 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
             value: p['mondayFirst'] as bool? ?? true,
             onChanged: (v) => _live(setSheet, () => p['mondayFirst'] = v),
           ),
-          if (year)
+          if (year) ...[
+            Text('Disposition des mois', style: Theme.of(context).textTheme.labelLarge),
+            Wrap(spacing: 8, children: [
+              for (final e in const [('grid', 'Petits mois'), ('columns', 'Colonnes (un jour par ligne)')])
+                ChoiceChip(
+                  label: Text(e.$2),
+                  selected: (p['layout'] ?? 'grid') == e.$1,
+                  onSelected: (_) => _live(setSheet, () => p['layout'] = e.$1),
+                ),
+            ]),
+            LabeledSlider(
+              label: 'Premier mois',
+              value: ((p['from'] as num?) ?? 1).toDouble(),
+              min: 1,
+              max: 12,
+              format: (v) => monthNamesFr[v.round() - 1],
+              onChanged: (v) => _live(setSheet, () => p['from'] = v.round()),
+            ),
+            LabeledSlider(
+              label: 'Nombre de mois',
+              value: ((p['count'] as num?) ?? 12).toDouble(),
+              min: 1,
+              max: 12,
+              format: (v) => '${v.round()}',
+              onChanged: (v) => _live(setSheet, () => p['count'] = v.round()),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Numéro devant le mois (01, 02…)'),
+              value: p['numbered'] as bool? ?? false,
+              onChanged: (v) => _live(setSheet, () => p['numbered'] = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Année après le nom du mois'),
+              value: p['titleYear'] as bool? ?? false,
+              onChanged: (v) => _live(setSheet, () => p['titleYear'] = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Une couleur différente par mois'),
+              value: p['rainbow'] as bool? ?? false,
+              onChanged: (v) => _live(setSheet, () => p['rainbow'] = v),
+            ),
+          ],
+          if (year && p['layout'] != 'columns')
             LabeledSlider(
               label: 'Colonnes',
               value: ((p['cols'] as num?) ?? 3).toDouble(),
@@ -559,6 +604,14 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
             colorChip('cellFill', 'Fond des cases', 'none'),
             colorChip('lines', 'Lignes', '#33000000'),
             colorChip('holidayFill', 'Pastille des fériés', 'none'),
+            if (year) ...[
+              colorChip('titleFill', 'Bande du nom du mois', p['layout'] == 'columns' ? 'p' : 'none'),
+              colorChip('titleFill2', 'Bande un mois sur deux', 'none'),
+            ],
+            if (year && p['layout'] == 'columns') ...[
+              colorChip('weekendFill', 'Fond des dimanches', 'none'),
+              colorChip('satFill', 'Fond des samedis', 'none'),
+            ],
           ]),
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [

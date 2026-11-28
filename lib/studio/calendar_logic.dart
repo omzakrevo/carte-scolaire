@@ -81,3 +81,10 @@ Map<(int, int), String> parseHolidays(String text) {
   }
   return out;
 }
+
+/// Années de l'hégire couvertes par une année grégorienne (ex. 2026 → « 1447-1448 »).
+/// Calcul approché, juste à l'année près.
+String hijriYears(int year) {
+  final h = ((year - 622) * 33 / 32).floor();
+  return '$h-${h + 1}';
+}

@@ -41,11 +41,11 @@ void main() {
     final seed = CalendarSeed(year: 2027, org: 'Maquis Le Baobab', phone: '+226 70 00 00 00', address: 'Ouagadougou');
 
     test('chaque modèle fabrique un document complet', () {
-      expect(calendarTemplates.length, greaterThanOrEqualTo(14));
+      expect(calendarTemplates.length, greaterThanOrEqualTo(23));
       expect(calendarTemplates.map((t) => t.id).toSet(), hasLength(calendarTemplates.length));
       for (final t in calendarTemplates) {
         final d = t.build(seed, t);
-        expect(d.pages, hasLength(t.yearly ? 1 : 13), reason: t.id);
+        expect(d.pages, hasLength(t.yearly ? t.pageCount : 13), reason: t.id);
         expect(d.widthMm, formatById(t.format).widthMm);
         final cals = d.pages.expand((p) => p.layers).where((l) => l.type == LayerType.calendar).toList();
         expect(cals, isNotEmpty, reason: t.id);
@@ -90,6 +90,24 @@ void main() {
       expect(cal.props['year'], 2028);
       expect(d.pages.first.layers.any((l) => l.text == '2028'), isTrue);
       expect(d.holidays, contains('Lundi de Pâques'));
+    });
+
+    test('mois en colonnes, année scolaire et semestres', () {
+      final school = templateById('ecole_annee_scolaire').build(seed, templateById('ecole_annee_scolaire'));
+      final cal = school.pages.first.layers.firstWhere((l) => l.type == LayerType.calendar);
+      expect(cal.props['layout'], 'columns');
+      expect(cal.props['from'], 9);
+      final sy = school.pages.first.layers.firstWhere((l) => l.props['auto'] == 'schoolYear');
+      expect(autoText(sy), '2027-2028');
+      expect(hijriYears(2026), '1447-1448');
+      final t = templateById('mural_semestres');
+      final d = t.build(seed, t);
+      final c1 = d.pages[0].layers.firstWhere((l) => l.type == LayerType.calendar);
+      final c2 = d.pages[1].layers.firstWhere((l) => l.type == LayerType.calendar);
+      c1.props['style'] = 'x';
+      d.propagate(c1);
+      expect(c2.props['from'], 7);
+      expect(c2.props['style'], 'x');
     });
 
     test('palette : les couleurs du document suivent', () {
