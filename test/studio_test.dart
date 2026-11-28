@@ -7,6 +7,10 @@ import 'package:carte_scolaire/studio/garments.dart';
 import 'package:carte_scolaire/studio/calendar_templates.dart';
 import 'package:carte_scolaire/studio/creation_templates.dart';
 import 'package:carte_scolaire/studio/studio_pdf.dart';
+import 'package:carte_scolaire/studio/scan_tools.dart';
+import 'package:carte_scolaire/studio/pdf_tools.dart';
+import 'package:carte_scolaire/services/sheet_reader.dart';
+import 'package:image/image.dart' as img;
 import 'package:carte_scolaire/studio/studio_editor.dart';
 import 'package:carte_scolaire/studio/studio_models.dart';
 import 'package:carte_scolaire/studio/studio_render.dart';
@@ -308,5 +312,50 @@ void main() {
         expect(tester.takeException(), isNull, reason: '${t.id} / ${p.name}');
       }
     }
+  });
+
+  group('outils PDF', () {
+    test('redressement et rendus d\'une photo de feuille', () {
+      // Feuille grise un peu sombre en bas, avec un trait noir.
+      final src = img.Image(width: 400, height: 300, numChannels: 3);
+      for (var y = 0; y < 300; y++) {
+        for (var x = 0; x < 400; x++) {
+          final v = 200 - y ~/ 6;
+          src.setPixelRgb(x, y, v, v, v - 10);
+        }
+      }
+      for (var x = 100; x < 300; x++) {
+        src.setPixelRgb(x, 150, 10, 10, 10);
+        src.setPixelRgb(x, 151, 10, 10, 10);
+      }
+      for (final f in scanFilters.keys) {
+        final out = processScanImage(src, const [(0.1, 0.1), (0.9, 0.1), (0.9, 0.9), (0.1, 0.9)], f, maxSide: 300);
+        expect(out.width, greaterThan(100), reason: f);
+        expect(out.height, greaterThan(100), reason: f);
+        if (f != 'original') {
+          // Le papier devient (presque) blanc, le trait reste foncé.
+          expect(out.getPixel(10, 10).r, greaterThan(200), reason: f);
+          expect(out.getPixel(out.width ~/ 2, out.height ~/ 2).r, lessThan(120), reason: f);
+        }
+      }
+    });
+
+    test('texte reconnu remis en lignes', () {
+      final t = wordsToText(const [
+        OcrWord('monde', 60, 10, 40, 12),
+        OcrWord('Bonjour', 10, 11, 45, 12),
+        OcrWord('Ligne', 10, 40, 30, 12),
+        OcrWord('deux', 45, 41, 30, 12),
+      ]);
+      expect(t, 'Bonjour monde\nLigne deux');
+    });
+
+    test('PDF à partir de pages scannées', () async {
+      final im = img.Image(width: 200, height: 280, numChannels: 3);
+      img.fill(im, color: img.ColorRgb8(255, 255, 255));
+      final jpg = img.encodeJpg(im);
+      final pdf = await scansToPdf([ScanPage(jpg, 200, 280), ScanPage(jpg, 200, 280)]);
+      expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+    });
   });
 }

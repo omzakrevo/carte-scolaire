@@ -10,6 +10,7 @@ import 'apparel_templates.dart';
 import 'calendar_templates.dart';
 import 'creation_screen.dart';
 import 'creation_templates.dart';
+import 'pdf_tools_screen.dart';
 import 'studio_editor.dart';
 import 'studio_images.dart';
 import 'studio_models.dart';
@@ -180,6 +181,12 @@ class _StudioScreenState extends State<StudioScreen> {
             title: 'Toutes les créations',
             subtitle: '${creationTemplates.length} modèles · dépliants, étoles, éventails…',
             onTap: () => _newCreation('depliant'),
+          ),
+          _BigAction(
+            icon: Icons.document_scanner_outlined,
+            title: 'Outils PDF',
+            subtitle: 'Scanner une feuille, assembler des PDF',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PdfToolsScreen())),
           ),
           _BigAction(
             icon: Icons.dashboard_customize_outlined,
