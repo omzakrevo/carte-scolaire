@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../widgets/common.dart';
+import 'apparel_screen.dart';
+import 'apparel_templates.dart';
 import 'calendar_templates.dart';
 import 'studio_editor.dart';
 import 'studio_images.dart';
@@ -53,13 +55,28 @@ class _StudioScreenState extends State<StudioScreen> {
     if (mounted) await _open(doc);
   }
 
+  Future<void> _newApparel() async {
+    final doc = await Navigator.of(context).push<StudioDoc>(
+      MaterialPageRoute(builder: (_) => const ApparelTemplatesScreen()),
+    );
+    if (doc == null) return;
+    await _saveSafe(doc);
+    if (mounted) await _open(doc);
+  }
+
+  Future<void> _saveSafe(StudioDoc doc) async {
+    try {
+      await StudioStore.save(doc);
+    } catch (_) {}
+  }
+
   Future<void> _newBlank() async {
     final f = await showModalBottomSheet<StudioFormat>(
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(
         child: Wrap(children: [
-          for (final f in studioFormats)
+          for (final f in pageFormats)
             ListTile(leading: const Icon(Icons.crop_portrait), title: Text(f.name), onTap: () => Navigator.pop(c, f)),
         ]),
       ),
@@ -108,7 +125,7 @@ class _StudioScreenState extends State<StudioScreen> {
       onRefresh: _reload,
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Text('Studio', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-        Text('Créez des calendriers et des visuels à imprimer, entièrement modifiables.', style: theme.textTheme.bodySmall),
+        Text('Calendriers, t-shirts, polos, maillots et visuels à imprimer, entièrement modifiables.', style: theme.textTheme.bodySmall),
         const SizedBox(height: 14),
         Wrap(spacing: 12, runSpacing: 12, children: [
           _BigAction(
@@ -116,6 +133,12 @@ class _StudioScreenState extends State<StudioScreen> {
             title: 'Calendrier',
             subtitle: 'A4, A3, chevalet · ${calendarTemplates.length} modèles',
             onTap: _newCalendar,
+          ),
+          _BigAction(
+            icon: Icons.checkroom,
+            title: 'T-shirt, polo, maillot',
+            subtitle: 'Maquette + impression · ${apparelTemplates.length} modèles',
+            onTap: _newApparel,
           ),
           _BigAction(
             icon: Icons.dashboard_customize_outlined,

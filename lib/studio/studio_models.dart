@@ -22,7 +22,12 @@ const studioFormats = <StudioFormat>[
   StudioFormat('a3', 'A3 portrait (29,7 × 42 cm)', 297, 420),
   StudioFormat('a3l', 'A3 paysage (42 × 29,7 cm)', 420, 297),
   StudioFormat('chevalet', 'Chevalet de bureau (21 × 14,8 cm)', 210, 148),
+  // Vêtements : la page est le vêtement à plat, en taille réelle (taille M).
+  StudioFormat('vetement', 'Vêtement à plat (taille M, échelle réelle)', 900, 840),
 ];
+
+/// Formats proposés pour une page libre (pas le vêtement, réservé aux modèles de vêtements).
+List<StudioFormat> get pageFormats => studioFormats.where((f) => f.id != 'vetement').toList();
 
 StudioFormat formatById(String id) => studioFormats.firstWhere((f) => f.id == id, orElse: () => studioFormats.first);
 
@@ -126,7 +131,8 @@ class LayerType {
   static const pattern = 'pattern';
   static const calendar = 'calendar';
   static const icon = 'icon';
-  static const all = [text, image, rect, ellipse, pattern, calendar, icon];
+  static const garment = 'garment';
+  static const all = [text, image, rect, ellipse, pattern, calendar, icon, garment];
 }
 
 const layerTypeNames = {
@@ -137,6 +143,7 @@ const layerTypeNames = {
   LayerType.pattern: 'Motif',
   LayerType.calendar: 'Calendrier',
   LayerType.icon: 'Icône',
+  LayerType.garment: 'Vêtement',
 };
 
 int _seq = 0;
@@ -282,6 +289,7 @@ class StudioLayer {
   void copyLinkedFrom(StudioLayer o) {
     final keepMonth = props['month'];
     final keepYear = props['year'];
+    final keepSide = props['side'];
     final j = o.toJson();
     final c = StudioLayer.fromJson(jsonDecode(jsonEncode(j)) as Map<String, dynamic>);
     x = c.x;
@@ -308,6 +316,11 @@ class StudioLayer {
     props = c.props;
     if (keepMonth != null) props['month'] = keepMonth;
     if (keepYear != null) props['year'] = keepYear;
+    if (keepSide != null) props['side'] = keepSide;
+    if (type == LayerType.garment) {
+      // Le vêtement garde sa place sur chaque page (devant, dos).
+      return;
+    }
     if (type != LayerType.calendar) {
       text = c.text;
       image = c.image;
@@ -369,6 +382,9 @@ class StudioDoc {
   bool linked;
   DateTime updated;
 
+  /// Réglages propres au type de document (vêtement : liste des joueurs…).
+  Map<String, dynamic> meta;
+
   StudioDoc({
     required this.id,
     required this.name,
@@ -383,7 +399,9 @@ class StudioDoc {
     this.holidays = '',
     this.linked = true,
     DateTime? updated,
-  })  : pages = pages ?? [],
+    Map<String, dynamic>? meta,
+  })  : meta = meta ?? <String, dynamic>{},
+        pages = pages ?? [],
         images = images ?? {},
         updated = updated ?? DateTime.now();
 
@@ -452,6 +470,7 @@ class StudioDoc {
         'holidays': holidays,
         'linked': linked,
         'updated': updated.toIso8601String(),
+        if (meta.isNotEmpty) 'meta': meta,
       };
 
   factory StudioDoc.fromJson(Map<String, dynamic> j) {
@@ -474,6 +493,7 @@ class StudioDoc {
       holidays: j['holidays'] as String? ?? '',
       linked: j['linked'] as bool? ?? true,
       updated: DateTime.tryParse(j['updated'] as String? ?? ''),
+      meta: (j['meta'] as Map?)?.cast<String, dynamic>(),
     );
   }
 

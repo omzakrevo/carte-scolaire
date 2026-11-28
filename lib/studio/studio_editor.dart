@@ -11,7 +11,10 @@ import '../card_kinds.dart';
 import '../services/license.dart';
 import '../widgets/common.dart';
 import 'calendar_logic.dart';
+import 'apparel_export.dart';
+import 'apparel_templates.dart';
 import 'calendar_templates.dart';
+import 'garments.dart';
 import 'studio_images.dart';
 import 'studio_models.dart';
 import 'studio_pdf.dart';
@@ -223,6 +226,10 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       showDragHandle: true,
       builder: (c) => SafeArea(
         child: Wrap(children: [
+          if (doc.kind == 'apparel') ...[
+            ListTile(leading: const Icon(Icons.badge_outlined), title: const Text('Nom du joueur'), onTap: () => Navigator.pop(c, 'name')),
+            ListTile(leading: const Icon(Icons.looks_one_outlined), title: const Text('Numéro'), onTap: () => Navigator.pop(c, 'number')),
+          ],
           for (final e in const [
             ('text', Icons.title, 'Texte'),
             ('image', Icons.image_outlined, 'Image / photo'),
@@ -239,9 +246,29 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     );
     if (k == null) return;
     final year = _docYear();
+    final k1 = w / 210; // échelle des tailles par défaut (un vêtement fait 90 cm de large)
     switch (k) {
+      case 'name':
+      case 'number':
+        final number = k == 'number';
+        _add(StudioLayer(
+          type: LayerType.text,
+          x: _cx - (number ? 150 : 220),
+          y: number ? 260 : 160,
+          w: number ? 300 : 440,
+          h: number ? 260 : 80,
+          text: number ? '10' : 'NOM',
+          font: 'Graduate',
+          fontSize: number ? 250 : 75,
+          fill: 'w',
+          stroke: 'i',
+          strokeWidth: number ? 2.5 : 1.2,
+          upper: true,
+          align: 1,
+          props: {'role': k},
+        ));
       case 'text':
-        final l = StudioLayer(type: LayerType.text, x: w * 0.15, y: _cy - 8, w: w * 0.7, h: 16, text: 'Votre texte', fontSize: 8, fill: 'i', align: 1);
+        final l = StudioLayer(type: LayerType.text, x: w * 0.15, y: _cy - 8 * k1, w: w * 0.7, h: 16 * k1, text: 'Votre texte', fontSize: 8 * k1, fill: 'i', align: 1);
         _add(l);
         await _editText(l);
       case 'image':
@@ -258,7 +285,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       case 'pattern':
         _add(StudioLayer(type: LayerType.pattern, x: 0, y: 0, w: w, h: 20, props: {'kind': 'kente', 'size': 10.0}));
       case 'icon':
-        _add(StudioLayer(type: LayerType.icon, x: _cx - 8, y: _cy - 8, w: 16, h: 16, fill: 'p', props: {'icon': 'telephone'}));
+        _add(StudioLayer(type: LayerType.icon, x: _cx - 8 * k1, y: _cy - 8 * k1, w: 16 * k1, h: 16 * k1, fill: 'p', props: {'icon': 'telephone'}));
         await _iconSheet(sel!);
       case 'month':
         _add(StudioLayer(type: LayerType.calendar, x: w * 0.06, y: h * 0.4, w: w * 0.88, h: h * 0.5, props: {
@@ -555,6 +582,212 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         ]);
       });
 
+  Future<void> _garmentKindSheet(StudioLayer l) => _sheet('Type de vêtement', (setSheet) => Column(children: [
+        for (final e in garmentKinds.entries)
+          ListTile(
+            dense: true,
+            leading: Icon(e.key.startsWith('maillot') || e.key == 'basket' ? Icons.sports_soccer : Icons.checkroom),
+            title: Text(e.value),
+            selected: l.props['kind'] == e.key,
+            trailing: l.props['kind'] == e.key ? const Icon(Icons.check) : null,
+            onTap: () => _live(setSheet, () => l.props['kind'] = e.key),
+          ),
+      ]));
+
+  Future<void> _garmentColorsSheet(StudioLayer l) => _sheet('Couleurs du vêtement', (setSheet) {
+        Widget chip(String key, String label, String def) => ActionChip(
+              avatar: CircleAvatar(backgroundColor: resolveColor(l.props[key] as String? ?? def, doc.palette) ?? Colors.white),
+              label: Text(label),
+              onPressed: () {
+                Navigator.pop(context);
+                _pickColor(label, l.props[key] as String? ?? def, (v) => l.props[key] = v);
+              },
+            );
+        final body = l.props['body'] as String? ?? 'w';
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Touchez une partie pour changer sa couleur. Les couleurs « du document » suivent la palette.'),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            chip('body', 'Corps', 'w'),
+            if (shapeOfLayer(l).hasSleeves) chip('sleeves', 'Manches', body),
+            chip('collar', 'Col', 's'),
+            chip('trim', 'Bords de manches', l.props['collar'] as String? ?? 's'),
+          ]),
+        ]);
+      });
+
+  Future<void> _garmentDesignSheet(StudioLayer l) => _sheet('Design du vêtement', (setSheet) {
+        Widget chip(String key, String label, String def) => ActionChip(
+              avatar: CircleAvatar(backgroundColor: resolveColor(l.props[key] as String? ?? def, doc.palette) ?? Colors.white),
+              label: Text(label),
+              onPressed: () {
+                Navigator.pop(context);
+                _pickColor(label, l.props[key] as String? ?? def, (v) => l.props[key] = v);
+              },
+            );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final e in garmentDesigns.entries)
+              ChoiceChip(
+                label: Text(e.value),
+                selected: (l.props['design'] ?? 'uni') == e.key,
+                onSelected: (_) => _live(setSheet, () => l.props['design'] = e.key),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            chip('d1', 'Couleur du design', 'p'),
+            chip('d2', 'Deuxième couleur', 'a'),
+          ]),
+          if (shapeOfLayer(l).hasSleeves)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Design aussi sur les manches'),
+              value: l.props['designSleeves'] as bool? ?? false,
+              onChanged: (v) => _live(setSheet, () => l.props['designSleeves'] = v),
+            ),
+        ]);
+      });
+
+  StudioLayer? get _garment {
+    for (final l in page.layers) {
+      if (l.type == LayerType.garment) return l;
+    }
+    return null;
+  }
+
+  Future<void> _playersDialog() async {
+    final r = await _ask('Joueurs (noms et numéros)', doc.meta['players'] as String? ?? '',
+        lines: 8,
+        helper: 'Un joueur par ligne : NOM ; NUMÉRO ; TAILLE\n'
+            'Exemple : KABORÉ ; 10 ; L\n'
+            'À l\'impression, chaque joueur a son dos (nom et numéro) dans sa taille.');
+    if (r == null) return;
+    _change(() => doc.meta['players'] = r, checkpoint: true);
+    final n = parsePlayers(r).length;
+    if (mounted) toast(context, n == 0 ? 'Aucun joueur : un seul exemplaire sera imprimé.' : '$n joueur(s) enregistré(s).');
+  }
+
+  Future<void> _exportApparel() async {
+    final o = ApparelExportOptions(
+      size: doc.meta['size'] as String? ?? 'M',
+      watermark: LicenseScope.watermarkOf(context, studioModule),
+    );
+    final players = parsePlayers(doc.meta['players'] as String? ?? '');
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, set) => AlertDialog(
+          title: const Text('Imprimer le vêtement'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final e in const [
+                (ApparelOutput.mockup, 'Maquette (aperçu pour le client)', 'Devant et dos sur une page A4.'),
+                (ApparelOutput.zones, 'Logos et textes (transfert)', 'Seulement ce qui est posé sur le vêtement, en taille réelle.'),
+                (ApparelOutput.pieces, 'Pièces complètes (sublimation)', 'Devant, dos et manches entiers à découper, design compris.'),
+              ])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(o.output == e.$1 ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                  title: Text(e.$2),
+                  subtitle: Text(e.$3),
+                  onTap: () => set(() => o.output = e.$1),
+                ),
+              if (o.output != ApparelOutput.mockup) ...[
+                const Divider(),
+                const Text('Papier'),
+                Wrap(spacing: 6, children: [
+                  for (final e in const [(ApparelPaper.a4, 'A4'), (ApparelPaper.a3, 'A3'), (ApparelPaper.roll, 'Rouleau (taille réelle)')])
+                    ChoiceChip(label: Text(e.$2), selected: o.paper == e.$1, onSelected: (_) => set(() => o.paper = e.$1)),
+                ]),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Impression en miroir'),
+                  subtitle: const Text('Obligatoire pour le papier de sublimation ou de transfert.'),
+                  value: o.mirror,
+                  onChanged: (v) => set(() => o.mirror = v),
+                ),
+                if (players.isNotEmpty)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Un exemplaire par joueur (${players.length})'),
+                    value: o.perPlayer,
+                    onChanged: (v) => set(() => o.perPlayer = v),
+                  ),
+                if (o.output == ApparelOutput.pieces && !(o.perPlayer && players.isNotEmpty)) ...[
+                  const Text('Taille'),
+                  Wrap(spacing: 6, runSpacing: 4, children: [
+                    for (final s in garmentSizes.keys)
+                      ChoiceChip(label: Text(s), selected: o.size == s, onSelected: (_) => set(() => o.size = s)),
+                  ]),
+                ],
+                if (o.output == ApparelOutput.pieces)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text('Les pièces sont des gabarits standard : vérifiez-les sur un vêtement de la taille voulue avant une grande série.',
+                        style: TextStyle(fontSize: 12)),
+                  ),
+              ],
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Créer le PDF')),
+          ],
+        ),
+      ),
+    );
+    if (go != true || !mounted) return;
+    doc.meta['size'] = o.size;
+    final step = ValueNotifier<String>('Préparation…');
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (d) => AlertDialog(
+        content: ValueListenableBuilder<String>(
+          valueListenable: step,
+          builder: (_, v, __) => Column(mainAxisSize: MainAxisSize.min, children: [
+            const LinearProgressIndicator(),
+            const SizedBox(height: 12),
+            Text(v),
+          ]),
+        ),
+      ),
+    );
+    Uint8List? bytes;
+    String? error;
+    try {
+      bytes = await buildApparelPdf(doc, o, onProgress: (s) => step.value = s);
+    } catch (e) {
+      error = e is ArgumentError ? e.message.toString() : e.toString();
+    }
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    if (error != null || bytes == null) {
+      toast(context, 'Échec : $error', error: true);
+      return;
+    }
+    await _showPdf(bytes, '${doc.name}_${o.output.name}');
+  }
+
+  Future<void> _showPdf(Uint8List bytes, String base) {
+    final name = '${base.replaceAll(RegExp(r'[^\w\- ]+'), '').trim().replaceAll(' ', '_')}.pdf';
+    return Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: Text(doc.name)),
+        body: PdfPreview(
+          build: (_) async => bytes,
+          pdfFileName: name,
+          canChangeOrientation: false,
+          canChangePageFormat: false,
+          canDebug: false,
+          allowSharing: true,
+          allowPrinting: true,
+        ),
+      ),
+    ));
+  }
+
   Future<void> _layersSheet() => _sheet('Calques de la page', (setSheet) => Column(children: [
         for (final l in page.layers.reversed)
           ListTile(
@@ -750,6 +983,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   }
 
   Future<void> _export() async {
+    if (doc.kind == 'apparel') return _exportApparel();
     final chevalet = doc.widthMm <= 210 && doc.heightMm * 2 <= 297;
     var all = true;
     var two = chevalet;
@@ -817,21 +1051,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       toast(context, 'Échec de la création du PDF : $error', error: true);
       return;
     }
-    final name = '${doc.name.replaceAll(RegExp(r'[^\w\- ]+'), '').trim().replaceAll(' ', '_')}.pdf';
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => Scaffold(
-        appBar: AppBar(title: Text(doc.name)),
-        body: PdfPreview(
-          build: (_) async => bytes!,
-          pdfFileName: name,
-          canChangeOrientation: false,
-          canChangePageFormat: false,
-          canDebug: false,
-          allowSharing: true,
-          allowPrinting: true,
-        ),
-      ),
-    ));
+    await _showPdf(bytes, doc.name);
   }
 
   // ---------------------------------------------------------------------------
@@ -994,14 +1214,14 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
           if (l.type == LayerType.image) _replaceImage(l);
           if (l.type == LayerType.calendar) _calendarSheet(l);
         },
-        onPanStart: (_) {
-          if (l.locked) return;
+        // Calque verrouillé (le vêtement) : pas de glisser, pour laisser défiler la page zoomée.
+        onPanStart: l.locked ? null : (_) {
           _checkpoint();
           _moving = true;
           setState(() => _selected = l.id);
         },
-        onPanUpdate: (d) {
-          if (!_moving || l.locked) return;
+        onPanUpdate: l.locked ? null : (d) {
+          if (!_moving) return;
           setState(() {
             l.x += d.delta.dx / u;
             l.y += d.delta.dy / u;
@@ -1011,7 +1231,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
             _snapY = (cy - _cy).abs() < 1.5;
           });
         },
-        onPanEnd: (_) {
+        onPanEnd: l.locked ? null : (_) {
           if (!_moving) return;
           _moving = false;
           _change(() {
@@ -1115,6 +1335,9 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
 
   Widget _docTools() => _toolbar([
         ToolButton(icon: Icons.add_circle_outline, label: 'Ajouter', onTap: _addMenu),
+        if (_garment != null)
+          ToolButton(icon: Icons.checkroom, label: 'Vêtement', onTap: () => setState(() => _selected = _garment!.id)),
+        if (doc.kind == 'apparel') ToolButton(icon: Icons.groups_outlined, label: 'Joueurs', onTap: _playersDialog),
         ToolButton(icon: Icons.palette_outlined, label: 'Couleurs', onTap: _paletteSheet),
         ToolButton(icon: Icons.format_color_fill, label: 'Fond', onTap: _pageBackground),
         ToolButton(icon: Icons.layers_outlined, label: 'Calques', onTap: _layersSheet),
@@ -1221,8 +1444,17 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
             }, allowNone: true),
           ),
         ],
+      LayerType.garment => [
+          ToolButton(icon: Icons.checkroom, label: 'Type', onTap: () => _garmentKindSheet(l)),
+          ToolButton(icon: Icons.format_color_fill, label: 'Couleurs', onTap: () => _garmentColorsSheet(l)),
+          ToolButton(icon: Icons.style_outlined, label: 'Design', onTap: () => _garmentDesignSheet(l)),
+          ToolButton(icon: Icons.palette_outlined, label: 'Palette', onTap: _paletteSheet),
+          ToolButton(icon: Icons.add_circle_outline, label: 'Ajouter', onTap: _addMenu),
+          ToolButton(icon: Icons.close, label: 'Terminé', onTap: () => setState(() => _selected = null)),
+        ],
       _ => <Widget>[],
     };
+    if (l.type == LayerType.garment) return _toolbar(specific);
     return _toolbar([...specific, ...common]);
   }
 }

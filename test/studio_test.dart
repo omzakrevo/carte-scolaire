@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:carte_scolaire/studio/apparel_export.dart';
+import 'package:carte_scolaire/studio/apparel_templates.dart';
 import 'package:carte_scolaire/studio/calendar_logic.dart';
+import 'package:carte_scolaire/studio/garments.dart';
 import 'package:carte_scolaire/studio/calendar_templates.dart';
 import 'package:carte_scolaire/studio/studio_editor.dart';
 import 'package:carte_scolaire/studio/studio_models.dart';
@@ -147,6 +150,97 @@ void main() {
     // Changer de page.
     await tester.tap(find.text('Janvier'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  group('vêtements', () {
+    test('formes : toutes les sortes ont un corps, des pièces et une silhouette', () {
+      for (final k in garmentKinds.keys) {
+        for (final back in [false, true]) {
+          final s = garmentShape(k, back);
+          final b = s.outline.getBounds();
+          expect(b.width, greaterThan(400), reason: k);
+          expect(b.right, lessThanOrEqualTo(garmentPageW), reason: k);
+          expect(b.bottom, lessThanOrEqualTo(garmentPageH), reason: k);
+          expect(s.pieces.length, s.hasSleeves ? 3 : 1, reason: k);
+        }
+      }
+    });
+
+    test('chaque modèle a un devant et un dos avec le vêtement', () {
+      expect(apparelTemplates.length, greaterThanOrEqualTo(12));
+      expect(apparelTemplates.map((t) => t.id).toSet(), hasLength(apparelTemplates.length));
+      for (final t in apparelTemplates) {
+        final d = t.build(ApparelSeed(org: 'AS Koudougou'));
+        expect(d.pages, hasLength(2), reason: t.id);
+        expect(d.kind, 'apparel');
+        for (final (i, p) in d.pages.indexed) {
+          final g = p.layers.where((l) => l.type == LayerType.garment).toList();
+          expect(g, hasLength(1), reason: t.id);
+          expect(g.first.props['side'], i == 0 ? 'front' : 'back');
+          expect(artworkBounds(p), isNotNull, reason: '${t.id} ${p.name}');
+        }
+      }
+    });
+
+    test('changer le type sur le devant change aussi le dos, chacun garde son côté', () {
+      final d = apparelTemplateById('foot_etalons').build(ApparelSeed());
+      final front = d.pages[0].layers.firstWhere((l) => l.type == LayerType.garment);
+      front.props['kind'] = 'polo';
+      front.props['body'] = '#FF112233';
+      d.propagate(front);
+      final back = d.pages[1].layers.firstWhere((l) => l.type == LayerType.garment);
+      expect(back.props['kind'], 'polo');
+      expect(back.props['body'], '#FF112233');
+      expect(back.props['side'], 'back');
+      expect(front.props['side'], 'front');
+    });
+
+    test('joueurs : lecture de la liste et dos personnalisé', () {
+      final p = parsePlayers('KABORÉ ; 10 ; L\nOuédraogo,7,xxl\n\nSawadogo;9');
+      expect(p, hasLength(3));
+      expect(p[0].size, 'L');
+      expect(p[1].size, '2XL');
+      expect(p[2].size, 'M');
+      final d = apparelTemplateById('foot_rayures').build(ApparelSeed());
+      final back = pageForPlayer(d.pages[1], p[1]);
+      expect(back.layers.firstWhere((l) => l.props['role'] == 'name').text, 'Ouédraogo');
+      expect(back.layers.firstWhere((l) => l.props['role'] == 'number').text, '7');
+      // La page d'origine n'est pas touchée.
+      expect(d.pages[1].layers.firstWhere((l) => l.props['role'] == 'number').text, '10');
+      expect(garmentScale('XL'), greaterThan(garmentScale('M')));
+    });
+  });
+
+  testWidgets('rendu des vêtements (devant et dos)', (tester) async {
+    for (final t in apparelTemplates) {
+      final d = t.build(ApparelSeed(org: 'Test'));
+      for (final p in d.pages) {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: Center(child: FittedBox(child: StudioPageView(doc: d, page: p, u: 0.5, editing: true)))),
+        ));
+        expect(tester.takeException(), isNull, reason: '${t.id} / ${p.name}');
+      }
+    }
+  });
+
+  testWidgets('éditeur vêtement : outils du vêtement et joueurs', (tester) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final d = apparelTemplateById('polo_pro').build(ApparelSeed(org: 'Test'));
+    await tester.pumpWidget(MaterialApp(home: StudioEditorScreen(doc: d)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vêtement'));
+    await tester.pumpAndSettle();
+    expect(find.text('Design'), findsOneWidget);
+    await tester.tap(find.text('Design'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rayures verticales'));
+    await tester.pumpAndSettle();
+    expect(d.pages[0].layers.first.props['design'], 'rayures_v');
+    expect(d.pages[1].layers.first.props['design'], 'rayures_v');
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 2));
   });

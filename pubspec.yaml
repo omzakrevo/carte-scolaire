@@ -93,6 +93,30 @@ flutter:
     - family: DMSerifDisplay
       fonts:
         - asset: assets/fonts/studio/DMSerifDisplay-Regular.ttf
+    - family: SquadaOne
+      fonts:
+        - asset: assets/fonts/studio/SquadaOne-Regular.ttf
+    - family: BowlbyOneSC
+      fonts:
+        - asset: assets/fonts/studio/BowlbyOneSC-Regular.ttf
+    - family: SairaStencilOne
+      fonts:
+        - asset: assets/fonts/studio/SairaStencilOne-Regular.ttf
+    - family: ChakraPetch
+      fonts:
+        - asset: assets/fonts/studio/ChakraPetch-Bold.ttf
+    - family: Audiowide
+      fonts:
+        - asset: assets/fonts/studio/Audiowide-Regular.ttf
+    - family: Bangers
+      fonts:
+        - asset: assets/fonts/studio/Bangers-Regular.ttf
+    - family: ChangaOne
+      fonts:
+        - asset: assets/fonts/studio/ChangaOne-Regular.ttf
+    - family: RacingSansOne
+      fonts:
+        - asset: assets/fonts/studio/RacingSansOne-Regular.ttf
 
 flutter_launcher_icons:
   android: true

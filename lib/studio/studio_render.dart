@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'calendar_logic.dart';
+import 'garments.dart';
 import 'studio_models.dart';
 
 // Dessin d'une page du Studio. Le même code sert à l'éditeur (à l'écran)
@@ -20,6 +21,14 @@ const studioFonts = <String, String>{
   'RussoOne': 'Russo One (sport)',
   'Graduate': 'Graduate (maillot)',
   'BlackOpsOne': 'Black Ops One (militaire)',
+  'SquadaOne': 'Squada One (maillot)',
+  'BowlbyOneSC': 'Bowlby One (maillot épais)',
+  'SairaStencilOne': 'Saira Stencil (pochoir)',
+  'ChakraPetch': 'Chakra Petch (numéros)',
+  'Audiowide': 'Audiowide (futuriste)',
+  'RacingSansOne': 'Racing Sans (course)',
+  'ChangaOne': 'Changa One (sport)',
+  'Bangers': 'Bangers (BD)',
   'Bungee': 'Bungee (enseigne)',
   'Righteous': 'Righteous (rétro)',
   'AlfaSlabOne': 'Alfa Slab One',
@@ -35,7 +44,8 @@ const studioFonts = <String, String>{
 const _bundledFonts = {
   'Poppins', 'Anton', 'BebasNeue', 'Pacifico', 'Lobster', 'GreatVibes', 'RussoOne', 'BlackOpsOne',
   'Bungee', 'Graduate', 'AlfaSlabOne', 'Righteous', 'AbrilFatface', 'Staatliches', 'KaushanScript',
-  'DMSerifDisplay',
+  'DMSerifDisplay', 'SquadaOne', 'BowlbyOneSC', 'SairaStencilOne', 'ChakraPetch', 'Audiowide', 'RacingSansOne',
+  'ChangaOne', 'Bangers',
 };
 
 /// Liste affichée dans le sélecteur : uniquement les polices disponibles.
@@ -121,6 +131,12 @@ class StudioPageView extends StatelessWidget {
   final Widget Function(StudioLayer layer, Widget child)? wrap;
   final List<Widget> overlay;
 
+  /// Vêtements : ne pas dessiner le vêtement (impression des seuls motifs posés dessus).
+  final bool hideGarment;
+
+  /// Vêtements : plis et ombres de la maquette (faux pour les pièces à imprimer).
+  final bool garmentShading;
+
   const StudioPageView({
     super.key,
     required this.doc,
@@ -130,6 +146,8 @@ class StudioPageView extends StatelessWidget {
     this.watermark = false,
     this.wrap,
     this.overlay = const [],
+    this.hideGarment = false,
+    this.garmentShading = true,
   });
 
   @override
@@ -143,22 +161,42 @@ class StudioPageView extends StatelessWidget {
         child: Stack(clipBehavior: Clip.none, children: [
           Positioned.fill(child: ColoredBox(color: resolveColor(page.background, pal) ?? Colors.white)),
           if (bgImg != null) Positioned.fill(child: Image.memory(bgImg, fit: BoxFit.cover, gaplessPlayback: true)),
-          for (final l in page.layers)
-            Positioned(
-              left: l.x * u,
-              top: l.y * u,
-              width: math.max(1, l.w * u),
-              height: math.max(1, l.h * u),
-              child: () {
-                final child = LayerView(doc: doc, layer: l, u: u, editing: editing);
-                return wrap == null ? child : wrap!(l, child);
-              }(),
-            ),
+          ..._layers(),
           if (watermark) Positioned.fill(child: IgnorePointer(child: _Watermark(u: u))),
           ...overlay,
         ]),
       ),
     );
+  }
+
+  Widget _positioned(StudioLayer l) => Positioned(
+        left: l.x * u,
+        top: l.y * u,
+        width: math.max(1, l.w * u),
+        height: math.max(1, l.h * u),
+        child: () {
+          final child = (l.type == LayerType.garment && hideGarment)
+              ? const SizedBox.expand()
+              : LayerView(doc: doc, layer: l, u: u, editing: editing, garmentShading: garmentShading);
+          return wrap == null ? child : wrap!(l, child);
+        }(),
+      );
+
+  /// Calques de la page. Sur un vêtement, ce qui est posé dessus est découpé selon sa forme.
+  List<Widget> _layers() {
+    final g = page.layers.indexWhere((l) => l.type == LayerType.garment);
+    if (g < 0 || doc.meta['clip'] == false) return [for (final l in page.layers) _positioned(l)];
+    return [
+      for (final l in page.layers.take(g + 1)) _positioned(l),
+      Positioned.fill(
+        child: ClipPath(
+          clipper: GarmentClipper(page.layers[g], u),
+          child: Stack(clipBehavior: Clip.none, children: [
+            for (final l in page.layers.skip(g + 1)) _positioned(l),
+          ]),
+        ),
+      ),
+    ];
   }
 }
 
@@ -182,8 +220,16 @@ class LayerView extends StatelessWidget {
   final StudioLayer layer;
   final double u;
   final bool editing;
+  final bool garmentShading;
 
-  const LayerView({super.key, required this.doc, required this.layer, required this.u, this.editing = false});
+  const LayerView({
+    super.key,
+    required this.doc,
+    required this.layer,
+    required this.u,
+    this.editing = false,
+    this.garmentShading = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -196,6 +242,10 @@ class LayerView extends StatelessWidget {
       LayerType.pattern => _pattern(),
       LayerType.calendar => CalendarBox(doc: doc, layer: l, u: u),
       LayerType.icon => _icon(),
+      LayerType.garment => CustomPaint(
+          painter: GarmentPainter(layer: l, palette: doc.palette, shading: garmentShading),
+          child: const SizedBox.expand(),
+        ),
       _ => const SizedBox.shrink(),
     };
     if (l.opacity < 1) child = Opacity(opacity: l.opacity.clamp(0.0, 1.0), child: child);
