@@ -325,8 +325,9 @@ void main() {
         }
       }
       for (var x = 100; x < 300; x++) {
-        src.setPixelRgb(x, 150, 10, 10, 10);
-        src.setPixelRgb(x, 151, 10, 10, 10);
+        for (var y = 140; y < 161; y++) {
+          src.setPixelRgb(x, y, 10, 10, 10);
+        }
       }
       for (final f in scanFilters.keys) {
         final out = processScanImage(src, const [(0.1, 0.1), (0.9, 0.1), (0.9, 0.9), (0.1, 0.9)], f, maxSide: 300);
