@@ -179,9 +179,13 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     final r = await showDialog<String>(
       context: context,
       builder: (_) => TextDialog(
-        title: 'Texte',
+        title: switch (l.type) {
+          LayerType.qr => 'Contenu du QR code (lien, numéro, texte)',
+          LayerType.barcode => 'Code-barres : 12 ou 13 chiffres',
+          _ => 'Texte',
+        },
         value: l.text,
-        lines: 2,
+        lines: l.type == LayerType.barcode ? 1 : 2,
         helper: l.tag != null && doc.linked ? 'Modifié aussi sur les autres pages' : null,
       ),
     );
@@ -237,6 +241,8 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
             ('ellipse', Icons.circle_outlined, 'Cercle'),
             ('pattern', Icons.texture, 'Motif africain'),
             ('icon', Icons.emoji_symbols, 'Icône'),
+            ('qr', Icons.qr_code_2, 'QR code (téléphone, WhatsApp, lien)'),
+            ('barcode', Icons.view_week_outlined, 'Code-barres (EAN-13)'),
             ('month', Icons.calendar_view_month, 'Calendrier (un mois)'),
             ('year', Icons.calendar_month, 'Calendrier (année)'),
           ])
@@ -287,6 +293,16 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       case 'icon':
         _add(StudioLayer(type: LayerType.icon, x: _cx - 8 * k1, y: _cy - 8 * k1, w: 16 * k1, h: 16 * k1, fill: 'p', props: {'icon': 'telephone'}));
         await _iconSheet(sel!);
+      case 'qr':
+        final q = math.min(w, h) * 0.3;
+        final l = StudioLayer(type: LayerType.qr, x: _cx - q / 2, y: _cy - q / 2, w: q, h: q, text: 'https://wa.me/226', fill: 'i', props: {'bg': 'w'});
+        _add(l);
+        await _editText(l);
+      case 'barcode':
+        final bw = math.min(w * 0.4, 60.0);
+        final l = StudioLayer(type: LayerType.barcode, x: _cx - bw / 2, y: _cy - bw * 0.3, w: bw, h: bw * 0.6, text: '6190000000001', fill: 'i', props: {'bg': 'w'});
+        _add(l);
+        await _editText(l);
       case 'month':
         _add(StudioLayer(type: LayerType.calendar, x: w * 0.06, y: h * 0.4, w: w * 0.88, h: h * 0.5, props: {
           'year': year,
@@ -1037,9 +1053,12 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
 
   Future<void> _export() async {
     if (doc.kind == 'apparel') return _exportApparel();
-    final chevalet = doc.widthMm <= 210 && doc.heightMm * 2 <= 297;
+    final perSheet = copiesPerA4(doc.widthMm, doc.heightMm);
+    final small = perSheet >= 3;
+    final chevalet = !small && doc.widthMm <= 210 && doc.heightMm * 2 <= 297;
     var all = true;
     var two = chevalet;
+    var sheet = small;
     final go = await showDialog<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
@@ -1059,6 +1078,14 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
                 value: two,
                 onChanged: (v) => set(() => two = v ?? false),
                 title: const Text('2 pages par feuille A4 (à découper)'),
+              ),
+            if (small)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: sheet,
+                onChanged: (v) => set(() => sheet = v ?? false),
+                title: Text('Remplir des feuilles A4 ($perSheet exemplaires par feuille, traits de coupe)'),
+                subtitle: doc.pages.length > 1 ? const Text('Une feuille par face : imprimez le verso au dos du recto.') : null,
               ),
           ]),
           actions: [
@@ -1091,7 +1118,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       bytes = await buildStudioPdf(
         doc,
         watermark: watermark,
-        imposition: two ? StudioImposition.twoPerA4 : StudioImposition.pages,
+        imposition: sheet ? StudioImposition.sheetA4 : (two ? StudioImposition.twoPerA4 : StudioImposition.pages),
         onlyPages: all ? null : [_page],
         onProgress: (a, b) => progress.value = (a, b),
       );
@@ -1254,7 +1281,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         behavior: HitTestBehavior.opaque,
         onTap: () {
           if (_selected == l.id) {
-            if (l.isText) _editText(l);
+            if (l.isText || l.type == LayerType.qr || l.type == LayerType.barcode) _editText(l);
             if (l.type == LayerType.image && l.image == null) _replaceImage(l);
             return;
           }
@@ -1263,7 +1290,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         },
         onDoubleTap: () {
           setState(() => _selected = l.id);
-          if (l.isText) _editText(l);
+          if (l.isText || l.type == LayerType.qr || l.type == LayerType.barcode) _editText(l);
           if (l.type == LayerType.image) _replaceImage(l);
           if (l.type == LayerType.calendar) _calendarSheet(l);
         },
@@ -1477,6 +1504,15 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         ],
       LayerType.pattern => [
           ToolButton(icon: Icons.texture, label: 'Motif', onTap: () => _patternSheet(l)),
+        ],
+      LayerType.qr || LayerType.barcode => [
+          ToolButton(icon: Icons.edit, label: 'Modifier', onTap: () => _editText(l)),
+          ToolButton(icon: Icons.format_color_fill, label: 'Couleur', onTap: () => _pickColor('Couleur', l.fill, (v) => l.fill = v)),
+          ToolButton(
+            icon: Icons.rectangle_outlined,
+            label: 'Fond',
+            onTap: () => _pickColor('Fond', l.props['bg'] as String? ?? 'w', (v) => l.props['bg'] = v, allowNone: true),
+          ),
         ],
       LayerType.calendar => [
           ToolButton(icon: Icons.calendar_month, label: 'Réglages', onTap: () => _calendarSheet(l)),

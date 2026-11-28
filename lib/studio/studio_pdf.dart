@@ -44,6 +44,17 @@ enum StudioImposition {
 
   /// Deux pages par feuille A4 (chevalet 21 × 14,8 cm), avec traits de coupe.
   twoPerA4,
+
+  /// Petits formats (cartes, badges, étiquettes…) : chaque face remplit une feuille A4.
+  sheetA4,
+}
+
+/// Grille d'exemplaires sur une feuille A4 portrait (marges 7 mm, sans espace entre les exemplaires).
+(int cols, int rows) sheetGrid(double w, double h) => (((210 - 14) / w).floor(), ((297 - 14) / h).floor());
+
+int copiesPerA4(double w, double h) {
+  final (c, r) = sheetGrid(w, h);
+  return c * r;
 }
 
 Future<Uint8List> buildStudioPdf(
@@ -92,6 +103,42 @@ Future<Uint8List> buildStudioPdf(
               top: (top + h) * mm,
               child: pw.Container(width: 6 * mm, height: 0.25 * mm, color: PdfColors.grey600),
             ),
+          ]),
+        ),
+      ));
+    }
+    return pdf.save();
+  }
+
+  if (imposition == StudioImposition.sheetA4 && copiesPerA4(w, h) >= 1) {
+    final (cols, rows) = sheetGrid(w, h);
+    final left = (210 - cols * w) / 2;
+    final top = (297 - rows * h) / 2;
+    const mark = 5.0, line = 0.2;
+    for (var i = 0; i < images.length; i++) {
+      final img = pw.MemoryImage(images[i]);
+      pdf.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a4.copyWith(marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0),
+        build: (_) => pw.SizedBox(
+          width: 210 * mm,
+          height: 297 * mm,
+          child: pw.Stack(children: [
+            for (var r = 0; r < rows; r++)
+              for (var c = 0; c < cols; c++)
+                pw.Positioned(
+                  left: (left + c * w) * mm,
+                  top: (top + r * h) * mm,
+                  child: pw.Image(img, width: w * mm, height: h * mm, fit: pw.BoxFit.fill),
+                ),
+            // Traits de coupe dans les marges.
+            for (var c = 0; c <= cols; c++) ...[
+              pw.Positioned(left: (left + c * w) * mm, top: (top - mark - 1) * mm, child: pw.Container(width: line * mm, height: mark * mm, color: PdfColors.grey700)),
+              pw.Positioned(left: (left + c * w) * mm, top: (top + rows * h + 1) * mm, child: pw.Container(width: line * mm, height: mark * mm, color: PdfColors.grey700)),
+            ],
+            for (var r = 0; r <= rows; r++) ...[
+              pw.Positioned(left: (left - mark - 1) * mm, top: (top + r * h) * mm, child: pw.Container(width: mark * mm, height: line * mm, color: PdfColors.grey700)),
+              pw.Positioned(left: (left + cols * w + 1) * mm, top: (top + r * h) * mm, child: pw.Container(width: mark * mm, height: line * mm, color: PdfColors.grey700)),
+            ],
           ]),
         ),
       ));

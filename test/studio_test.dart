@@ -5,6 +5,8 @@ import 'package:carte_scolaire/studio/apparel_templates.dart';
 import 'package:carte_scolaire/studio/calendar_logic.dart';
 import 'package:carte_scolaire/studio/garments.dart';
 import 'package:carte_scolaire/studio/calendar_templates.dart';
+import 'package:carte_scolaire/studio/creation_templates.dart';
+import 'package:carte_scolaire/studio/studio_pdf.dart';
 import 'package:carte_scolaire/studio/studio_editor.dart';
 import 'package:carte_scolaire/studio/studio_models.dart';
 import 'package:carte_scolaire/studio/studio_render.dart';
@@ -261,5 +263,50 @@ void main() {
     expect(d.pages[1].layers.first.props['design'], 'rayures_v');
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  group('créations', () {
+    test('chaque modèle fabrique un document libre', () {
+      expect(creationTemplates.length, greaterThanOrEqualTo(45));
+      expect(creationTemplates.map((t) => t.id).toSet(), hasLength(creationTemplates.length));
+      for (final t in creationTemplates) {
+        expect(creationTypes.containsKey(t.type), isTrue, reason: t.id);
+        final d = t.create(CreationSeed(org: 'Boutique Wend-Panga', services: 'Tresses ; Pédicure\nMassage'));
+        expect(d.pages, isNotEmpty, reason: t.id);
+        expect(d.kind, 'free');
+        expect(d.linked, isFalse);
+        expect(d.widthMm, formatById(t.format).widthMm, reason: t.id);
+        final back = StudioDoc.fromJson(jsonDecode(jsonEncode(d.toJson())) as Map<String, dynamic>);
+        expect(back.pages.length, d.pages.length);
+      }
+      for (final type in creationTypes.keys) {
+        expect(creationTemplates.any((t) => t.type == type), isTrue, reason: type);
+      }
+    });
+
+    test('code-barres EAN-13 et feuilles A4', () {
+      expect(ean13Check('400638133393'), 1);
+      expect(ean13Digits('4006381333931'), '4006381333931');
+      expect(ean13Digits('400638133393'), '4006381333931');
+      expect(ean13Digits('12ab'), isNull);
+      expect(ean13Modules('4006381333931'), hasLength(95));
+      expect(copiesPerA4(85, 55), 10);
+      expect(copiesPerA4(35, 45), 30);
+      expect(copiesPerA4(210, 297), 0);
+    });
+  });
+
+  testWidgets('rendu de toutes les créations', (tester) async {
+    for (final t in creationTemplates) {
+      final d = t.create(CreationSeed(org: 'Test'));
+      final f = formatById(t.format);
+      final u = 300 / (f.widthMm > f.heightMm ? f.widthMm : f.heightMm);
+      for (final p in d.pages) {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: Center(child: FittedBox(child: StudioPageView(doc: d, page: p, u: u, editing: true)))),
+        ));
+        expect(tester.takeException(), isNull, reason: '${t.id} / ${p.name}');
+      }
+    }
   });
 }

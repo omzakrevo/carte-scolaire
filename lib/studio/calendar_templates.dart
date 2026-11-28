@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'calendar_logic.dart';
+import 'studio_kit.dart';
 import 'studio_models.dart';
 
 // Modèles de calendriers : chaque modèle fabrique un document complet
@@ -69,108 +70,11 @@ const calendarCategories = {
 // ---------------------------------------------------------------------------
 // Petites fabriques de calques.
 
-StudioLayer _t(String text, double x, double y, double w, double h,
-        {String font = 'Poppins',
-        double size = 6,
-        String color = 'i',
-        bool bold = false,
-        int align = 0,
-        String? tag,
-        String? auto,
-        int? month,
-        int? year,
-        bool upper = false,
-        double spacing = 0,
-        String? bg,
-        double radius = 0,
-        double valign = 0,
-        bool shadow = false}) =>
-    StudioLayer(
-      type: LayerType.text,
-      x: x,
-      y: y,
-      w: w,
-      h: h,
-      text: text,
-      font: font,
-      fontSize: size,
-      fill: color,
-      bold: bold,
-      align: align,
-      tag: tag,
-      upper: upper,
-      letterSpacing: spacing,
-      radius: radius,
-      shadow: shadow,
-      props: {
-        if (auto != null) 'auto': auto,
-        if (month != null) 'month': month,
-        if (year != null) 'year': year,
-        if (bg != null) 'bg': bg,
-        if (bg != null) 'pad': 2.0,
-        if (valign != 0) 'valign': valign,
-      },
-    );
-
-StudioLayer _box(double x, double y, double w, double h,
-        {String fill = 'p', double radius = 0, String? tag, double rot = 0, double opacity = 1, String? gradient, double gAngle = 90, bool oval = false, String stroke = 'none', double strokeWidth = 0}) =>
-    StudioLayer(
-      type: oval ? LayerType.ellipse : LayerType.rect,
-      x: x,
-      y: y,
-      w: w,
-      h: h,
-      fill: fill,
-      radius: radius,
-      tag: tag,
-      rotation: rot,
-      opacity: opacity,
-      stroke: stroke,
-      strokeWidth: strokeWidth,
-      props: {if (gradient != null) 'gradient': gradient, if (gradient != null) 'gAngle': gAngle},
-    );
-
-StudioLayer _pat(String kind, double x, double y, double w, double h,
-        {double size = 12, String bg = 'none', String c1 = 'p', String c2 = 's', String c3 = 'a', String? tag, double radius = 0, double opacity = 1}) =>
-    StudioLayer(
-      type: LayerType.pattern,
-      x: x,
-      y: y,
-      w: w,
-      h: h,
-      fill: bg,
-      tag: tag,
-      radius: radius,
-      opacity: opacity,
-      props: {'kind': kind, 'size': size, 'c1': c1, 'c2': c2, 'c3': c3},
-    );
-
-StudioLayer _img(double x, double y, double w, double h,
-        {String tag = 'photo', double radius = 0, bool circle = false, String hint = 'Touchez pour ajouter une photo', String fit = 'cover', String stroke = 'none', double strokeWidth = 0}) =>
-    StudioLayer(
-      type: LayerType.image,
-      x: x,
-      y: y,
-      w: w,
-      h: h,
-      tag: tag,
-      radius: radius,
-      fit: fit,
-      stroke: stroke,
-      strokeWidth: strokeWidth,
-      props: {'hint': hint, if (circle) 'shape': 'circle'},
-    );
-
-StudioLayer _ico(String icon, double x, double y, double size, {String color = 'p', String? bg, String? tag}) => StudioLayer(
-      type: LayerType.icon,
-      x: x,
-      y: y,
-      w: size,
-      h: size,
-      fill: color,
-      tag: tag,
-      props: {'icon': icon, if (bg != null) 'bg': bg},
-    );
+const _t = kText;
+const _box = kBox;
+const _pat = kPat;
+const _img = kImg;
+const _ico = kIco;
 
 StudioLayer _cal(double x, double y, double w, double h,
         {required int year,

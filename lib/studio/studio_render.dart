@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import 'calendar_logic.dart';
 import 'garments.dart';
@@ -257,6 +258,8 @@ class LayerView extends StatelessWidget {
       LayerType.pattern => _pattern(),
       LayerType.calendar => CalendarBox(doc: doc, layer: l, u: u),
       LayerType.icon => _icon(),
+      LayerType.qr => _qr(),
+      LayerType.barcode => _barcode(),
       LayerType.garment => CustomPaint(
           painter: GarmentPainter(layer: l, palette: doc.palette, shading: garmentShading),
           child: const SizedBox.expand(),
@@ -269,6 +272,35 @@ class LayerView extends StatelessWidget {
   }
 
   StudioPalette get pal => doc.palette;
+
+  Widget _qr() {
+    final l = layer;
+    final c = resolveColor(l.fill, pal) ?? Colors.black;
+    final bg = resolveColor(l.props['bg'] as String? ?? 'w', pal);
+    final data = l.text.trim().isEmpty ? ' ' : l.text.trim();
+    return Container(
+      color: bg,
+      padding: EdgeInsets.all(math.min(l.w, l.h) * u * 0.04),
+      child: QrImageView(
+        data: data,
+        padding: EdgeInsets.zero,
+        backgroundColor: Colors.transparent,
+        eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: c),
+        dataModuleStyle: QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: c),
+        errorStateBuilder: (_, __) => const Center(child: Icon(Icons.qr_code_2)),
+      ),
+    );
+  }
+
+  Widget _barcode() {
+    final l = layer;
+    final c = resolveColor(l.fill, pal) ?? Colors.black;
+    final bg = resolveColor(l.props['bg'] as String? ?? 'w', pal);
+    return Container(
+      color: bg,
+      child: CustomPaint(painter: Ean13Painter(l.text, c), child: const SizedBox.expand()),
+    );
+  }
 
   Widget _text() {
     final l = layer;
@@ -971,4 +1003,90 @@ class _MonthColumn extends StatelessWidget {
       );
     });
   }
+}
+
+// ---------------------------------------------------------------------------
+// Code-barres EAN-13.
+
+const _eanL = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+const _eanG = ['0100111', '0110011', '0011011', '0100001', '0011101', '0111001', '0000101', '0010001', '0001001', '0010111'];
+const _eanR = ['1110010', '1100110', '1101100', '1000010', '1011100', '1001110', '1010000', '1000100', '1001000', '1110100'];
+const _eanParity = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+
+/// Chiffre de contrôle EAN-13 pour 12 chiffres.
+int ean13Check(String d12) {
+  var sum = 0;
+  for (var i = 0; i < 12; i++) {
+    sum += int.parse(d12[i]) * (i.isOdd ? 3 : 1);
+  }
+  return (10 - sum % 10) % 10;
+}
+
+/// Les 13 chiffres complets (contrôle calculé ou corrigé), ou null si la saisie n'est pas valable.
+String? ean13Digits(String raw) {
+  final d = raw.replaceAll(RegExp(r'\D'), '');
+  if (d.length != 12 && d.length != 13) return null;
+  final d12 = d.substring(0, 12);
+  return '$d12${ean13Check(d12)}';
+}
+
+/// Les 95 modules (1 = barre) du code EAN-13.
+String ean13Modules(String d13) {
+  final b = StringBuffer('101');
+  final parity = _eanParity[int.parse(d13[0])];
+  for (var i = 1; i <= 6; i++) {
+    final n = int.parse(d13[i]);
+    b.write(parity[i - 1] == 'L' ? _eanL[n] : _eanG[n]);
+  }
+  b.write('01010');
+  for (var i = 7; i <= 12; i++) {
+    b.write(_eanR[int.parse(d13[i])]);
+  }
+  b.write('101');
+  return b.toString();
+}
+
+class Ean13Painter extends CustomPainter {
+  final String raw;
+  final Color color;
+  Ean13Painter(this.raw, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final d = ean13Digits(raw);
+    final paint = Paint()..color = color;
+    if (d == null) {
+      final tp = TextPainter(
+        text: TextSpan(text: 'Code-barres : 12 ou 13 chiffres', style: TextStyle(color: color, fontSize: size.height * 0.15)),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: size.width);
+      tp.paint(canvas, Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2));
+      return;
+    }
+    final modules = ean13Modules(d);
+    // Marge à gauche pour le premier chiffre (comme sur les vrais codes).
+    final unit = size.width / (95 + 11);
+    final left = unit * 9;
+    final textH = size.height * 0.2;
+    for (var i = 0; i < modules.length; i++) {
+      if (modules[i] != '1') continue;
+      final guard = i < 3 || (i >= 45 && i < 50) || i >= 92;
+      final h = size.height - (guard ? textH * 0.5 : textH);
+      canvas.drawRect(Rect.fromLTWH(left + i * unit, 0, unit * 1.02, h), paint);
+    }
+    void txt(String s, double cx) {
+      final tp = TextPainter(
+        text: TextSpan(text: s, style: TextStyle(color: color, fontSize: textH * 0.9, height: 1, letterSpacing: unit * 1.5)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(cx - tp.width / 2, size.height - textH));
+    }
+
+    txt(d[0], unit * 4);
+    txt(d.substring(1, 7), left + unit * 24);
+    txt(d.substring(7), left + unit * 70);
+  }
+
+  @override
+  bool shouldRepaint(Ean13Painter old) => old.raw != raw || old.color != color;
 }

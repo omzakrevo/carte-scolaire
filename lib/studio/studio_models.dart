@@ -22,6 +22,23 @@ const studioFormats = <StudioFormat>[
   StudioFormat('a3', 'A3 portrait (29,7 × 42 cm)', 297, 420),
   StudioFormat('a3l', 'A3 paysage (42 × 29,7 cm)', 420, 297),
   StudioFormat('chevalet', 'Chevalet de bureau (21 × 14,8 cm)', 210, 148),
+  StudioFormat('a5', 'A5 portrait (14,8 × 21 cm)', 148, 210),
+  StudioFormat('a5l', 'A5 paysage (21 × 14,8 cm)', 210, 148),
+  StudioFormat('a6', 'A6 / badge (10,5 × 14,8 cm)', 105, 148),
+  StudioFormat('carte', 'Carte de visite (8,5 × 5,5 cm)', 85, 55),
+  StudioFormat('carte_v', 'Carte de visite verticale (5,5 × 8,5 cm)', 55, 85),
+  StudioFormat('cr80', 'Badge carte (5,4 × 8,6 cm)', 54, 86),
+  StudioFormat('carre', 'Carré réseaux sociaux (20 × 20 cm)', 200, 200),
+  StudioFormat('story', 'Affiche 4:5 réseaux sociaux (20 × 25 cm)', 200, 250),
+  StudioFormat('banniere', 'Banderole (3 × 1 m, échelle 1/2)', 1500, 500),
+  StudioFormat('bandeau', 'Bannière large (3:1, 60 × 20 cm)', 600, 200),
+  StudioFormat('etiquette', 'Étiquette de produit (20 × 8 cm)', 200, 80),
+  StudioFormat('etiquette_c', 'Étiquette carrée (10 × 10 cm)', 100, 100),
+  StudioFormat('porte_cle', 'Porte-clés (3,5 × 4,5 cm)', 35, 45),
+  StudioFormat('ticket', 'Ticket (20 × 7 cm)', 200, 70),
+  StudioFormat('rollup', 'Roll-up / kakémono (85 × 200 cm, échelle 1/4)', 212.5, 500),
+  StudioFormat('etole', 'Étole de diplôme (2 bandes, 12 × 80 cm)', 300, 850),
+  StudioFormat('eventail', 'Éventail (24 × 26 cm)', 240, 260),
   // Vêtements : la page est le vêtement à plat, en taille réelle (taille M).
   StudioFormat('vetement', 'Vêtement à plat (taille M, échelle réelle)', 900, 840),
 ];
@@ -136,10 +153,14 @@ class LayerType {
   static const calendar = 'calendar';
   static const icon = 'icon';
   static const garment = 'garment';
-  static const all = [text, image, rect, ellipse, pattern, calendar, icon, garment];
+  static const qr = 'qr';
+  static const barcode = 'barcode';
+  static const all = [text, image, rect, ellipse, pattern, calendar, icon, garment, qr, barcode];
 }
 
 const layerTypeNames = {
+  LayerType.qr: 'QR code',
+  LayerType.barcode: 'Code-barres',
   LayerType.text: 'Texte',
   LayerType.image: 'Image',
   LayerType.rect: 'Rectangle',

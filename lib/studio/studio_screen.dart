@@ -8,6 +8,8 @@ import '../widgets/common.dart';
 import 'apparel_screen.dart';
 import 'apparel_templates.dart';
 import 'calendar_templates.dart';
+import 'creation_screen.dart';
+import 'creation_templates.dart';
 import 'studio_editor.dart';
 import 'studio_images.dart';
 import 'studio_models.dart';
@@ -58,6 +60,15 @@ class _StudioScreenState extends State<StudioScreen> {
   Future<void> _newApparel() async {
     final doc = await Navigator.of(context).push<StudioDoc>(
       MaterialPageRoute(builder: (_) => const ApparelTemplatesScreen()),
+    );
+    if (doc == null) return;
+    await _saveSafe(doc);
+    if (mounted) await _open(doc);
+  }
+
+  Future<void> _newCreation(String type) async {
+    final doc = await Navigator.of(context).push<StudioDoc>(
+      MaterialPageRoute(builder: (_) => CreationTemplatesScreen(type: type)),
     );
     if (doc == null) return;
     await _saveSafe(doc);
@@ -125,7 +136,7 @@ class _StudioScreenState extends State<StudioScreen> {
       onRefresh: _reload,
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Text('Studio', style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-        Text('Calendriers, t-shirts, polos, maillots et visuels à imprimer, entièrement modifiables.', style: theme.textTheme.bodySmall),
+        Text('Calendriers, vêtements, cartes, affiches, étiquettes, CV… entièrement modifiables.', style: theme.textTheme.bodySmall),
         const SizedBox(height: 14),
         Wrap(spacing: 12, runSpacing: 12, children: [
           _BigAction(
@@ -139,6 +150,36 @@ class _StudioScreenState extends State<StudioScreen> {
             title: 'T-shirt, polo, maillot',
             subtitle: 'Maquette + impression · ${apparelTemplates.length} modèles',
             onTap: _newApparel,
+          ),
+          _BigAction(
+            icon: Icons.contact_page_outlined,
+            title: 'Cartes de visite',
+            subtitle: 'Recto-verso, 10 par feuille A4',
+            onTap: () => _newCreation('carte'),
+          ),
+          _BigAction(
+            icon: Icons.campaign_outlined,
+            title: 'Affiches, bannières, réseaux',
+            subtitle: 'Flyers, banderoles, publications',
+            onTap: () => _newCreation('affiche'),
+          ),
+          _BigAction(
+            icon: Icons.local_offer_outlined,
+            title: 'Étiquettes, badges, tickets',
+            subtitle: 'Code-barres, QR code, porte-clés',
+            onTap: () => _newCreation('etiquette'),
+          ),
+          _BigAction(
+            icon: Icons.description_outlined,
+            title: 'CV, lettres, procurations',
+            subtitle: 'Avec ou sans photo',
+            onTap: () => _newCreation('cv'),
+          ),
+          _BigAction(
+            icon: Icons.auto_awesome_outlined,
+            title: 'Toutes les créations',
+            subtitle: '${creationTemplates.length} modèles · dépliants, étoles, éventails…',
+            onTap: () => _newCreation('depliant'),
           ),
           _BigAction(
             icon: Icons.dashboard_customize_outlined,
