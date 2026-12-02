@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'io.dart';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';

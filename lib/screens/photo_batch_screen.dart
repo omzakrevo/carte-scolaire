@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'dart:io' hide Platform;
+import '../services/io.dart' show Platform;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
