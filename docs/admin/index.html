@@ -71,6 +71,8 @@
     <button class="ghost" id="logout" hidden>Se déconnecter</button>
   </header>
 
+  <div class="msg info" style="margin:0 0 16px">L'administration a déménagé sur <a href="https://cartescolaire.omzakrevo.tech/admin/">cartescolaire.omzakrevo.tech/admin</a> (licences enregistrées sur le serveur). Pour y reprendre vos licences : connectez-vous ici puis onglet « Transfert ».</div>
+
   <!-- Première configuration -->
   <section id="setup" class="card" hidden>
     <h2>Configuration de l'administrateur</h2>
@@ -109,6 +111,7 @@
       <button role="tab" data-tab="reset" aria-selected="false">Mot de passe oublié</button>
       <button role="tab" data-tab="github" aria-selected="false">Registre GitHub</button>
       <button role="tab" data-tab="backup" aria-selected="false">Sauvegarde</button>
+      <button role="tab" data-tab="transfer" aria-selected="false">Transfert</button>
     </div>
 
     <section class="card" data-panel="new">
@@ -189,6 +192,14 @@
       <div id="syncOut"></div>
     </section>
 
+    <section class="card" data-panel="transfer" hidden>
+      <h2>Transférer vers le serveur</h2>
+      <p class="muted">Envoie au nouveau serveur toutes les licences de ce navigateur (clients, téléphones, codes) et la clé de signature, encore chiffrée avec votre mot de passe (le serveur ne la voit jamais en clair). Sur <a href="https://cartescolaire.omzakrevo.tech/admin/" target="_blank" rel="noopener">la nouvelle page</a>, touchez « Afficher un code de transfert » et collez-le ici.</p>
+      <label for="xferCode">Code de transfert</label><input id="xferCode" placeholder="ABCD2345" style="text-transform:uppercase;font-family:ui-monospace,monospace">
+      <div class="row"><button id="doXfer">Transférer</button></div>
+      <div id="xferOut"></div>
+    </section>
+
     <section class="card" data-panel="backup" hidden>
       <h2>Sauvegarde</h2>
       <p class="muted">La liste des clients est enregistrée dans ce navigateur. Téléchargez une sauvegarde régulièrement et gardez aussi le fichier de la clé privée en lieu sûr.</p>
@@ -205,6 +216,7 @@
 </div>
 
 <script>
+const NEW_ADMIN = 'https://cartescolaire.omzakrevo.tech';
 const APP_PUBLIC_KEY = '9z6fiwSh9JJ+XGPnVLNmzzVsVMoDjZrj444y0RCO23g=';
 const REPO = 'omzakrevo/carte-scolaire';
 const REG_PATH = 'licenses/registry.json';
@@ -532,6 +544,21 @@ $('importBtn').addEventListener('click', () => {
     licenses = [...added, ...licenses]; store.set('licenses', licenses); render();
     alertMsg('backupOut', 'ok', `${added.length} licence(s) restaurée(s).`);
   } catch (e) { alertMsg('backupOut', 'err', 'Texte de sauvegarde invalide.'); }
+});
+
+$('doXfer').addEventListener('click', async () => {
+  const code = $('xferCode').value.trim().toUpperCase();
+  if (!code) return alertMsg('xferOut', 'err', 'Collez le code affiché sur la nouvelle page.');
+  $('doXfer').disabled = true;
+  try {
+    const v = store.get('vault') || {};
+    const r = await fetch(NEW_ADMIN + '/api/transfert', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, licenses, vault: { salt: v.salt, seed: v.seed }, sync: store.get('syncServer') || null }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erreur || r.status);
+    alertMsg('xferOut', 'ok', `${j.licences} licence(s) transférée(s). Revenez sur la nouvelle page et touchez « J'ai transféré ».`);
+  } catch (e) { alertMsg('xferOut', 'err', 'Échec : ' + e.message); }
+  $('doXfer').disabled = false;
 });
 
 show(store.get('vault') ? 'login' : 'setup');
