@@ -1,11 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
+import 'io.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
-import 'package:path_provider/path_provider.dart';
 
 import 'sheet_reader.dart';
 import 'storage.dart';

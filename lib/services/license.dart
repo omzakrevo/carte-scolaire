@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'io.dart';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
@@ -15,8 +15,12 @@ import 'storage.dart';
 /// fabriquer un code valide sans elle. Aucune base de données externe.
 const _adminPublicKey = '9z6fiwSh9JJ+XGPnVLNmzzVsVMoDjZrj444y0RCO23g=';
 
-/// Registre public des licences (révocations), mis à jour depuis la page administrateur.
-const registryUrl = 'https://raw.githubusercontent.com/omzakrevo/carte-scolaire/main/licenses/registry.json';
+/// Registre public des licences (révocations, licences améliorées), publié par le serveur de
+/// l'éditeur à chaque changement fait sur la page administrateur.
+const registryUrl = 'https://cartescolaire.omzakrevo.tech/registry.json';
+
+/// Copie du registre sur GitHub (utilisée si le serveur ne répond pas, et par les anciennes versions).
+const registryMirrorUrl = 'https://raw.githubusercontent.com/omzakrevo/carte-scolaire/main/licenses/registry.json';
 
 /// Serveur de l'option multi-appareil (Supabase auto-hébergé de l'éditeur). La clé publique
 /// (anon key) est publiée dans le registre par la page administrateur : les clients n'ont
@@ -335,14 +339,24 @@ class LicenseManager extends ChangeNotifier {
     return true;
   }
 
-  /// Récupère la liste des licences révoquées sur GitHub (si Internet est disponible).
+  /// Télécharge le registre : serveur de l'éditeur, sinon sa copie sur GitHub.
+  Future<http.Response?> _fetchRegistry() async {
+    final t = DateTime.now().millisecondsSinceEpoch ~/ 60000;
+    for (final url in [registryUrl, registryMirrorUrl]) {
+      try {
+        final r = await http.get(Uri.parse('$url?t=$t')).timeout(const Duration(seconds: 8));
+        if (r.statusCode == 200) return r;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  /// Récupère la liste des licences révoquées (si Internet est disponible).
   /// Renvoie vrai si la licence a été mise à jour, null si le registre est injoignable.
   Future<bool?> refreshRegistry() async {
     try {
-      final r = await http
-          .get(Uri.parse('$registryUrl?t=${DateTime.now().millisecondsSinceEpoch ~/ 60000}'))
-          .timeout(const Duration(seconds: 8));
-      if (r.statusCode != 200) return null;
+      final r = await _fetchRegistry();
+      if (r == null) return null;
       final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
       revoked = {...(j['revoked'] as List? ?? []).map((e) => e.toString())};
       final srv = j['sync'];

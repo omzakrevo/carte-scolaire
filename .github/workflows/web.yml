@@ -1,0 +1,50 @@
+name: Version web
+
+# Compile l'application pour le navigateur. Le serveur cartescolaire.omzakrevo.tech récupère
+# l'archive « web » de la dernière compilation réussie et la publie sur /app/.
+on:
+  push:
+    branches: [main, web]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - 'licenses/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Version web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.7
+          cache: true
+      - name: Fichiers web de Flutter (si absents)
+        run: |
+          if [ ! -f web/index.html ]; then
+            flutter create --platforms=web --project-name carte_scolaire --org com.omzakrevo /tmp/gabarit >/dev/null
+            cp -r /tmp/gabarit/web .
+          fi
+      - run: flutter pub get
+      - name: Compilation
+        run: flutter build web --release --base-href /app/ --no-web-resources-cdn --pwa-strategy=offline-first
+      - name: Archive
+        run: |
+          echo "{\"commit\":\"${GITHUB_SHA::7}\",\"date\":\"$(date -u +%FT%TZ)\"}" > build/web/build.json
+          du -sh build/web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: build/web
+          retention-days: 30
